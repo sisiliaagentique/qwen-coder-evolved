@@ -34,11 +34,26 @@ Q6_K conseillé (on garde Q4_K_S : RAM et disque contraints).
 3. **Fine-tuning** : un GGUF Q4 ne s'entraîne pas directement. Il faudra le checkpoint safetensors (abliterated ou base + même procédure Heretic) et MLX-LM pour un LoRA. 16 Go rend un QLoRA 7B possible mais serré. À évaluer à l'étape 12, sans rien télécharger avant.
 
 ## 3. Stack proposée (validée étape par étape)
-- **Langage** : Python 3.11+ typé (`mypy`), `pytest`, `ruff`.
-- **Client LLM** : `httpx` vers l'API OpenAI-compatible de LM Studio (le plus standard), REST v1 LM Studio pour la gestion des modèles.
+- **Langage** : Python 3.11+ typé ; tests `unittest` (stdlib). `mypy`/`ruff`/`pytest` à ajouter plus tard avec accord (téléchargement).
+- **Client LLM** : bibliothèque standard (`urllib`) vers l'API OpenAI-compatible de LM Studio, REST v1 LM Studio pour la gestion des modèles. Choix de l'étape 1 : zéro dépendance à télécharger ; `httpx` reste une option si un besoin mesuré apparaît.
 - **Config** : `.env` + `config/*.toml`.
 - **Sandbox** : workspace dédié `~/Developer/qwen-coder-evolved/workspace/`, chemins résolus et confinés ; exécution via sous-processus à liste blanche (étape 6).
 - **Stockage** : SQLite (mémoire, FTS5), vecteurs légers plus tard.
+
+## 3 bis. Client LM Studio (étape 1) — constats mesurés
+| Constat (10/11/2026, LM Studio 0.4.12) | Conséquence dans le client |
+|---|---|
+| `/v1/*` OpenAI-compatible, `/api/v1/models` (REST LM Studio), `/v1/messages` Anthropic : tous présents | Chat via `/v1/chat/completions` ; métadonnées via `/api/v1/models` (repli `/api/v0`) |
+| Endpoint inconnu → **HTTP 200** + `{"error": "Unexpected endpoint or method…"}` | Toute réponse portant un champ `error` est une erreur, quel que soit le code HTTP |
+| `POST {}` sur un endpoint existant → erreur de validation | Détection des endpoints sans déclencher de génération |
+| **Id de modèle inconnu → réponse servie silencieusement par le modèle chargé** | Verrou : `verify_model()` avant chat + rejet de toute réponse dont `model` ≠ id verrouillé |
+| Pas d'endpoint de tokenisation ; `usage` exact renvoyé (aussi en streaming avec `include_usage`) | Estimation prudente (3 octets/token + surcoûts ChatML/outils), recalée sur `usage.prompt_tokens`, facteur borné [1 ; 3] |
+| `seed` + `temperature=0` → sorties identiques | Reproductibilité exploitable pour le benchmark (étape 2) |
+| `tool_calls` structurés renvoyés (format OpenAI), `trained_for_tool_use=false` côté LM Studio | Parsing prêt ; fiabilité du tool calling à mesurer à l'étape 2 |
+
+Modules : `src/qce/config.py` (Settings, ModelLock, `.env`), `src/qce/lmstudio/{client,context,errors}.py`,
+`src/qce/logging_setup.py` (logs rotatifs `logs/qce.log`, métadonnées seulement, filtre de jetons),
+`src/qce/cli.py` (`qce check | models | chat`), `bin/qce` (lanceur sans installation).
 
 ## 4. Sandbox et retour arrière
 - **Dépôt** : `~/Developer/qwen-coder-evolved/`. Le modèle reste dans `~/.lmstudio/models/` en lecture seule pour le projet.

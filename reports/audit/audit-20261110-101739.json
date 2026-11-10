@@ -1,0 +1,240 @@
+{
+  "generated_at": "2026-11-10T10:17:28.227297+01:00",
+  "system": {
+    "os": {
+      "product": "macOS",
+      "version": "26.6.2",
+      "build": "25G83",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "arch": "arm64"
+    },
+    "cpu": {
+      "brand": "Apple M2",
+      "cores_total": "8",
+      "cores_perf": "4",
+      "cores_eff": "4"
+    },
+    "gpu": "Graphics/Displays:\n\n    Apple M2:\n\n      Chipset Model: Apple M2\n      Type: GPU\n      Bus: Built-In\n      Total Number of Cores: 10\n      Vendor: Apple (0x106b)\n      Metal Support: Metal 4\n      Displays:\n        Color LCD:\n          Display Type: Built-In Retina LCD\n          Resolution: 2560 x 1600 Retina\n          Main Display: Yes\n          Mirror: Off\n          Online: Yes\n          Automatically Adjust Brightness: No\n          Connection Type: Internal",
+    "memory": {
+      "total_bytes": "17179869184",
+      "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 27%",
+      "swap": "total = 8192.00M  used = 7283.75M  free = 908.25M  (encrypted)"
+    },
+    "disk_home": {
+      "total_gb": 494.4,
+      "free_gb": 27.4
+    },
+    "tools": {
+      "python3": "Python 3.15.1",
+      "pip3": "pip 26.2.2 from /opt/homebrew/lib/python3.15/site-packages/pip (python 3.15)",
+      "uv": "uv 0.13.0 (Homebrew 2026-10-09 aarch64-apple-darwin)",
+      "conda": null,
+      "node": "v26.8.1",
+      "npm": "11.19.0",
+      "git": "git version 2.55.0",
+      "brew": "Homebrew 7.0.12",
+      "docker": null,
+      "lms": "\u001b[38;5;166m   __   __  ___  ______          ___        _______   ____\u001b[0m\n\u001b[38;5;214m  / /  /  |/  / / __/ /___ _____/ (_)__    / ___/ /  /  _/\u001b[0m\n\u001b[38;5;226m / /__/ /|_/ / _\\ \\/ __/ // / _  / / _ \\  / /__/ /___/ /  \u001b[0m\n\u001b[38;5;46m/____/_/  /_/ /___/\\__/\\_,_/\\_,_/_/\\___/  \\___/____/___/  \u001b[0m\n\nlms is LM Studio's CLI utility for your models, server, and inference runtime.\nCLI commit: 0b2a176\n\nDocs: https://lmstudio.ai/docs/developer\nJoin our Discord: https://discord.gg/lmstudio\nContribute: https://github.com/lmstudio-ai/lms"
+    },
+    "python_runtime": "3.15.1 (main, Oct 21 2026, 05:55:12) [Clang 21.0.0 (clang-2100.3.34.2)]"
+  },
+  "model": {
+    "expected": {
+      "_comment": "Empreinte de référence du modèle original. NE JAMAIS modifier le fichier GGUF. Toute divergence de hash = arrêt et alerte.",
+      "publisher": "nyan-ame",
+      "repo": "Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+      "api_model_id": "qwen2.5-coder-7b-instruct-abliterated",
+      "gguf_path": "~/.lmstudio/models/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF/Qwen2.5-Coder-7B-Instruct-Abliterated-Q4_K_S.gguf",
+      "size_bytes": 4457769024,
+      "sha256": "7229d42af86ed5a1f32aa4007632c0860fd0f5cb65f100b259a47ab62665bc09",
+      "config_json_sha256": "45320c309764e49e2411b677ddb63a310ba9accb9234dd1d194fb98b1b8bf6c4",
+      "base_model": "Qwen2.5-Coder-7B-Instruct (Alibaba Qwen)",
+      "architecture": "qwen2",
+      "params": "7.6B",
+      "quantization": "Q4_K_S (GGUF v3, file_type 14)",
+      "context_native": 32768,
+      "context_loaded_default": 4096,
+      "tool_calling_template": "Hermes-style <tool_call> JSON (présent dans tokenizer.chat_template)",
+      "recorded_at": "2026-11-10T10:12:00+01:00"
+    },
+    "exists": true,
+    "size_bytes": 4457769024,
+    "sha256": "7229d42af86ed5a1f32aa4007632c0860fd0f5cb65f100b259a47ab62665bc09",
+    "intact": true
+  },
+  "api": {
+    "base_url": "http://127.0.0.1:1234",
+    "openai_models": {
+      "status": 200,
+      "latency_s": 0.103666,
+      "json": {
+        "data": [
+          {
+            "id": "qwen2.5-coder-7b-instruct-abliterated",
+            "object": "model",
+            "owned_by": "organization_owner"
+          },
+          {
+            "id": "text-embedding-nomic-embed-text-v1.5",
+            "object": "model",
+            "owned_by": "organization_owner"
+          }
+        ],
+        "object": "list"
+      }
+    },
+    "lmstudio_models": {
+      "status": 200,
+      "latency_s": 0.038674,
+      "json": {
+        "models": [
+          {
+            "type": "llm",
+            "publisher": "nyan-ame",
+            "key": "qwen2.5-coder-7b-instruct-abliterated",
+            "display_name": "Qwen2.5 Coder 7B Instruct Abliterated",
+            "architecture": "qwen2",
+            "quantization": {
+              "name": "Q4_K_S",
+              "bits_per_weight": 4
+            },
+            "size_bytes": 4457770460,
+            "params_string": "7.6B",
+            "loaded_instances": [
+              {
+                "id": "qwen2.5-coder-7b-instruct-abliterated",
+                "config": {
+                  "context_length": 4096,
+                  "eval_batch_size": 512,
+                  "parallel": 4,
+                  "flash_attention": true,
+                  "offload_kv_cache_to_gpu": true
+                }
+              }
+            ],
+            "max_context_length": 32768,
+            "format": "gguf",
+            "capabilities": {
+              "vision": false,
+              "trained_for_tool_use": false
+            },
+            "description": null
+          },
+          {
+            "type": "embedding",
+            "publisher": "nomic-ai",
+            "key": "text-embedding-nomic-embed-text-v1.5",
+            "display_name": "Nomic Embed Text v1.5",
+            "quantization": {
+              "name": "Q4_K_M",
+              "bits_per_weight": 4
+            },
+            "size_bytes": 84106624,
+            "params_string": null,
+            "loaded_instances": [],
+            "max_context_length": 2048,
+            "format": "gguf"
+          }
+        ]
+      }
+    },
+    "chat_probe": {
+      "status": 200,
+      "latency_s": 1.001943,
+      "json": {
+        "id": "chatcmpl-ngshm8lazccg4ri4l08xe",
+        "object": "chat.completion",
+        "created": 1794302253,
+        "model": "qwen2.5-coder-7b-instruct-abliterated",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "OK",
+              "reasoning_content": "",
+              "tool_calls": []
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 36,
+          "completion_tokens": 2,
+          "total_tokens": 38,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stats": {},
+        "system_fingerprint": "qwen2.5-coder-7b-instruct-abliterated"
+      }
+    },
+    "tool_probe": {
+      "status": 200,
+      "latency_s": 3.942356,
+      "json": {
+        "id": "chatcmpl-rfhvhzita6pw0tstc9k2e",
+        "object": "chat.completion",
+        "created": 1794302254,
+        "model": "qwen2.5-coder-7b-instruct-abliterated",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning_content": "",
+              "tool_calls": [
+                {
+                  "type": "function",
+                  "id": "964722388",
+                  "function": {
+                    "name": "get_time",
+                    "arguments": "{\"city\":\"Paris\"}"
+                  }
+                }
+              ]
+            },
+            "logprobs": null,
+            "finish_reason": "tool_calls"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 348,
+          "completion_tokens": 26,
+          "total_tokens": 374,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stats": {},
+        "system_fingerprint": "qwen2.5-coder-7b-instruct-abliterated"
+      }
+    },
+    "anthropic_messages": {
+      "status": 200,
+      "latency_s": 1.003992,
+      "json": {
+        "id": "msg_yk6wnc8sa7au42ysuger6p",
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello! How can I assist you"
+          }
+        ],
+        "model": "qwen2.5-coder-7b-instruct-abliterated",
+        "stop_reason": "max_tokens",
+        "stop_sequence": null,
+        "usage": {
+          "input_tokens": 30,
+          "output_tokens": 8,
+          "cache_read_input_tokens": 24
+        }
+      }
+    }
+  }
+}

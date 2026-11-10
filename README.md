@@ -11,7 +11,7 @@ Assistant de programmation **local, privé et agentique** construit autour du mo
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 0 — audit et inventaire. Voir [`PROGRESS.md`](PROGRESS.md).
+Étape 1 — client LM Studio + CLI `qce` (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
 
 ## Modèle
 | Champ | Valeur |
@@ -21,14 +21,31 @@ Assistant de programmation **local, privé et agentique** construit autour du mo
 | Abliteration | Heretic (nyan-ame), licence Apache-2.0 |
 | Format | GGUF v3, Q4_K_S, 4,46 Go |
 | Contexte | 32 768 natif, 4 096 chargé par défaut |
-| Tool calling | template Hermes `<tool_call>` présent ; support serveur à confirmer |
+| Tool calling | template Hermes ; `tool_calls` structurés renvoyés par le serveur (testé) |
 
 ## Démarrage rapide
+Aucune dépendance à installer : bibliothèque standard Python ≥ 3.11 uniquement.
 ```bash
-cp .env.example .env
-python3 scripts/audit.py        # audit lecture seule + sonde API locale
+cp .env.example .env            # facultatif, les défauts conviennent
+python3 scripts/audit.py        # audit lecture seule + hash du GGUF + sonde API locale
+bin/qce check                   # endpoints, verrou du modèle, échange test
+bin/qce chat                    # chat interactif en streaming (/reset, /stats, /exit)
+bin/qce chat --stats "Écris une fonction Luau…"   # one-shot
+echo "explique ce code" | bin/qce chat -          # depuis stdin
 ```
 Prérequis : LM Studio ≥ 0.4.12, serveur local démarré sur `127.0.0.1:1234`, modèle chargé.
+
+### Verrou abliterated
+`qce` refuse de travailler avec un autre modèle que celui de `config/model.lock.json`
+(id, éditeur `nyan-ame`, quantification `Q4_K_S`) et **rejette toute réponse servie par un autre
+modèle** (LM Studio substitue silencieusement un id inconnu par le modèle chargé).
+Aucun prompt système n'est injecté par défaut. `--allow-other-model` désactive le verrou (déconseillé).
+
+### Tests
+```bash
+python3 -m unittest discover -s tests            # hors ligne (faux serveur local)
+QCE_LIVE=1 python3 -m unittest tests.test_live -v  # contre LM Studio réel
+```
 
 ## Principes
 - Local d'abord, aucun appel distant sans accord explicite.
