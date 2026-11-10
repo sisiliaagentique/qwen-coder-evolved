@@ -102,6 +102,14 @@ qce fix : tests ─► [cycle ≤ 3 : localisation des sources + agent allégé 
 Modules : `tools/executor.py`, `permissions/commands.py`, `agent/fix_loop.py` ; démos `examples/bugfix/`.
 Note pour l'interface graphique : [`ui-integration.md`](ui-integration.md).
 
+## 3 septies. Mémoire persistante (étape 7)
+- `src/qce/memory/store.py` : SQLite par workspace (`data/memory/<empreinte>.sqlite`, hors workspace, 600), table
+  `memories` + index FTS5 synchronisé par triggers, `memory_log` (opérations sans contenu), `secure_delete` + `VACUUM`.
+- `src/qce/memory/secrets.py` : refus des secrets (motifs connus, affectations, URL à identifiants, Luhn, entropie).
+- Agent : bloc « Mémoire du projet » (préférences et décisions, puis recherche ; ≤ 1 200 caractères, avec provenance),
+  outils `memory_search` et `remember` (validation obligatoire, secrets refusés avant validation), relance si
+  l'utilisateur demande de retenir sans appel de `remember`, relance puis avertissement si une citation `#id` n'existe pas.
+
 ## 4. Sandbox et retour arrière
 - **Dépôt** : `~/Developer/qwen-coder-evolved/`. Le modèle reste dans `~/.lmstudio/models/` en lecture seule pour le projet.
 - **Workspace agent** : `workspace/` (ignoré par Git), seul dossier où l'agent pourra écrire à partir de l'étape 5.

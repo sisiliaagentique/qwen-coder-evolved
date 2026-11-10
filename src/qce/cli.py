@@ -195,6 +195,13 @@ def cmd_agent(args: argparse.Namespace) -> int:
             return False
 
     question = sys.stdin.read() if args.question == "-" else args.question
+    memory = None
+    if not args.no_memory:
+        from .memory import MemoryStore
+
+        memory = MemoryStore(ws.root)
+        n = len(memory.list(limit=100_000))
+        print(f"Mémoire du projet : {n} souvenir(s) — l'agent peut proposer d'en ajouter (validation requise) ; --no-memory pour désactiver\n")
     agent: ReadOnlyAgent
     if args.edit:
         from .tools.executor import Executor
@@ -203,11 +210,13 @@ def cmd_agent(args: argparse.Namespace) -> int:
         agent = EditAgent(c, ws, write_approver=_interactive_write_approver, on_event=lambda e: print(e.line(), flush=True),
                           audit=audit, temperature=args.temperature, seed=args.seed, store=store,
                           executor=Executor(ws, store=store) if args.commands else None,
-                          command_approver=_interactive_command_approver if args.commands else None)
+                          command_approver=_interactive_command_approver if args.commands else None,
+                          memory=memory, memory_approver=_interactive_memory_approver if memory else None)
         print(f"Session de changements : {agent.store.session}\n")
     else:
         agent = ReadOnlyAgent(c, ws, approver=ask if args.ask else None, on_event=lambda e: print(e.line(), flush=True),
-                              audit=audit, temperature=args.temperature, seed=args.seed)
+                              audit=audit, temperature=args.temperature, seed=args.seed, memory=memory,
+                              memory_approver=_interactive_memory_approver if memory else None)
     t0 = time.perf_counter()
     res = agent.run(question)
     print("\n" + res.answer)
@@ -260,6 +269,98 @@ def cmd_changes(args: argparse.Namespace) -> int:
     for r in rep.skipped:
         print(f"  – {r}")
     return 0 if not rep.conflicts else 4
+
+
+def _confirm(question: str) -> bool:
+    try:
+        return input(f"{question} [o/N] ").strip().lower() in {"o", "oui", "y", "yes"}
+    except EOFError:
+        return False
+
+
+def _interactive_memory_approver(kind: str, content: str) -> tuple[bool, str]:
+    print("\n" + "─" * 72)
+    print(f"Le modèle propose de mémoriser ({kind}) :\n  {content}")
+    print("─" * 72)
+    try:
+        ans = input("Mémoriser ? [o]ui / [N]on / [c] refuser avec un commentaire : ").strip().lower()
+    except EOFError:
+        return False, ""
+    if ans in {"o", "oui", "y", "yes"}:
+        return True, ""
+    if ans in {"c", "commentaire"}:
+        try:
+            return False, input("Commentaire pour le modèle : ").strip()
+        except EOFError:
+            return False, ""
+    return False, ""
+
+
+def cmd_memory(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from .memory import MemError, MemoryStore, parse_ttl
+
+    store = MemoryStore(Path(args.workspace).expanduser())
+    sub = args.memory_cmd
+    try:
+        if sub in {"list", "ls"}:
+            items = store.list(kind=args.kind, status=args.status)
+            print("\n".join(m.line() for m in items) or "Mémoire vide.")
+            print(f"({len(items)} souvenir(s) — base : {store.path})", file=sys.stderr)
+        elif sub == "show":
+            m = store.get(args.id)
+            for k, v in m.__dict__.items():
+                print(f"{k:<11} {v}")
+        elif sub == "search":
+            hits = store.search(args.query, limit=args.limit, kind=args.kind)
+            print("\n".join(m.line() for m in hits) or "Aucun souvenir correspondant.")
+        elif sub == "add":
+            m, created = store.add(args.kind, args.content, source="user", provenance="qce memory add (CLI)",
+                                   tags=args.tags or "", ttl_days=parse_ttl(args.ttl), pinned=args.pin)
+            print(("Ajouté : " if created else "Déjà connu (rafraîchi) : ") + m.line())
+        elif sub == "edit":
+            m = store.update(args.id, content=args.content, tags=args.tags, status=args.status, kind=args.kind,
+                             pinned=True if args.pin else False if args.unpin else None, ttl_days=parse_ttl(args.ttl))
+            print("Modifié : " + m.line())
+        elif sub in {"delete", "rm"}:
+            m = store.get(args.id)
+            print(m.line())
+            if not args.yes and not _confirm("Supprimer définitivement ce souvenir ?"):
+                print("Abandon.")
+                return 1
+            store.delete(args.id)
+            print(f"Supprimé (#{args.id}) ; fichier compacté, aucune trace conservée.")
+        elif sub == "clear":
+            n = len(store.list(kind=args.kind, limit=100_000))
+            if not args.yes and not _confirm(f"Effacer définitivement {n} souvenir(s){' de type ' + args.kind if args.kind else ''} ?"):
+                print("Abandon.")
+                return 1
+            print(f"{store.clear(args.kind)} souvenir(s) effacé(s) ; fichier compacté.")
+        elif sub == "export":
+            text = store.export_markdown() if args.format == "md" else _json.dumps(store.export(), indent=2, ensure_ascii=False)
+            if args.output:
+                out = Path(args.output).expanduser()
+                if out.exists() and not args.yes and not _confirm(f"{out} existe : l'écraser ?"):
+                    return 1
+                out.write_text(text + "\n", encoding="utf-8")
+                print(f"Exporté : {out}")
+            else:
+                print(text)
+        elif sub == "import":
+            added, dup, refused = store.import_(_json.loads(Path(args.file).expanduser().read_text(encoding="utf-8")))
+            print(f"Importés : {added} ; doublons : {dup} ; refusés (secrets ou invalides) : {refused}")
+        elif sub == "purge":
+            print(f"{store.purge_expired()} souvenir(s) expiré(s) supprimé(s).")
+        elif sub == "log":
+            for r in reversed(store.log(args.limit)):
+                print(f"{r['ts']}  {r['action']:<13} {('#' + str(r['memory_id'])) if r['memory_id'] else '':<6} {r['details']}")
+    except MemError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+    finally:
+        store.close()
+    return 0
 
 
 def cmd_profiles(args: argparse.Namespace) -> int:
@@ -427,7 +528,52 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("question", help="question sur le projet (« - » = stdin)")
     ag.add_argument("--workspace", default=None, help="racine du projet autorisé (défaut : dossier courant ; obligatoire avec --edit)")
     ag.add_argument("--edit", action="store_true", help="mode édition : propose des écritures, chacune validée par toi")
+    ag.add_argument("--no-memory", action="store_true", help="n'utilise pas la mémoire persistante du projet")
     ag.add_argument("--commands", action="store_true", help="avec --edit : autorise run_command (bac à sable, validation si risque)")
+    me = sub.add_parser("memory", help="mémoire persistante du projet (consulter, éditer, exporter, effacer)")
+    msub = me.add_subparsers(dest="memory_cmd", required=True)
+    wsarg = argparse.ArgumentParser(add_help=False)
+    wsarg.add_argument("--workspace", default=".", help="projet concerné (défaut : dossier courant)")
+    kinds = ["preference", "decision", "task", "summary", "fact"]
+    m_ls = msub.add_parser("list", parents=[wsarg], help="liste les souvenirs")
+    m_ls.add_argument("--kind", choices=kinds)
+    m_ls.add_argument("--status", choices=["active", "done"])
+    m_sh = msub.add_parser("show", parents=[wsarg], help="détail d'un souvenir (provenance, dates)")
+    m_sh.add_argument("id", type=int)
+    m_se = msub.add_parser("search", parents=[wsarg], help="recherche plein texte")
+    m_se.add_argument("query")
+    m_se.add_argument("--kind", choices=kinds)
+    m_se.add_argument("--limit", type=int, default=10)
+    m_add = msub.add_parser("add", parents=[wsarg], help="ajoute un souvenir (les secrets sont refusés)")
+    m_add.add_argument("content")
+    m_add.add_argument("--kind", choices=kinds, default="fact")
+    m_add.add_argument("--tags")
+    m_add.add_argument("--ttl", help="durée de vie : 7d, 12h, never (défaut : selon le type)")
+    m_add.add_argument("--pin", action="store_true")
+    m_ed = msub.add_parser("edit", parents=[wsarg], help="modifie un souvenir")
+    m_ed.add_argument("id", type=int)
+    m_ed.add_argument("--content")
+    m_ed.add_argument("--kind", choices=kinds)
+    m_ed.add_argument("--tags")
+    m_ed.add_argument("--status", choices=["active", "done"])
+    m_ed.add_argument("--ttl")
+    m_ed.add_argument("--pin", action="store_true")
+    m_ed.add_argument("--unpin", action="store_true")
+    m_del = msub.add_parser("delete", parents=[wsarg], help="supprime définitivement un souvenir")
+    m_del.add_argument("id", type=int)
+    m_del.add_argument("--yes", action="store_true")
+    m_cl = msub.add_parser("clear", parents=[wsarg], help="efface toute la mémoire (ou un type)")
+    m_cl.add_argument("--kind", choices=kinds)
+    m_cl.add_argument("--yes", action="store_true")
+    m_ex = msub.add_parser("export", parents=[wsarg], help="exporte la mémoire (JSON ou Markdown)")
+    m_ex.add_argument("--format", choices=["json", "md"], default="json")
+    m_ex.add_argument("--output")
+    m_ex.add_argument("--yes", action="store_true")
+    m_im = msub.add_parser("import", parents=[wsarg], help="importe un export JSON (provenance « import »)")
+    m_im.add_argument("file")
+    msub.add_parser("purge", parents=[wsarg], help="supprime les souvenirs expirés")
+    m_lg = msub.add_parser("log", parents=[wsarg], help="journal des opérations (sans contenu)")
+    m_lg.add_argument("--limit", type=int, default=50)
     fx = sub.add_parser("fix", parents=[common], help="cycle borné : tests → correction (validée) → tests")
     fx.add_argument("--workspace", required=True)
     fx.add_argument("--test", required=True, help="commande de test, ex. « python3 -m unittest » ou « cargo test »")
@@ -490,7 +636,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix}[args.cmd]
+    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix, "memory": cmd_memory}[args.cmd]
     try:
         return handler(args)
     except LMStudioError as e:
