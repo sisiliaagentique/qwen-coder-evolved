@@ -15,6 +15,9 @@ interface ChatProps {
   error: string | null;
   model: string;
   unavailable: boolean;
+  native: boolean;
+  projectMode: boolean;
+  partial: string;
   onSend: (text: string) => void;
   onCancel: () => void;
 }
@@ -25,6 +28,9 @@ export function Chat({
   error,
   model,
   unavailable,
+  native,
+  projectMode,
+  partial,
   onSend,
   onCancel,
 }: ChatProps) {
@@ -40,7 +46,7 @@ export function Chat({
       if (element) element.scrollTop = element.scrollHeight;
     }
     previousCount.current = messages.length;
-  }, [messages.length, pending, error]);
+  }, [messages.length, pending, error, partial]);
 
   function send(text: string) {
     const message = text.trim();
@@ -72,10 +78,17 @@ export function Chat({
               </span>
               <h2>Une nouvelle conversation</h2>
               <p>
-                Explore un workspace fictif ou essaie une question de départ.
+                {native
+                  ? projectMode
+                    ? "Interroge l’agent sur les fichiers de ce dossier."
+                    : "Discute avec le modèle local ou ouvre un dossier pour utiliser l’agent."
+                  : "Explore un workspace fictif ou essaie une question de départ."}
               </p>
               <div className="starter-list">
-                {starters.map((text) => (
+                {(native && !projectMode
+                  ? ["Explique le principe d’un test unitaire"]
+                  : starters
+                ).map((text) => (
                   <button
                     className="secondary-button"
                     key={text}
@@ -120,9 +133,29 @@ export function Chat({
               </article>
             ))
           )}
+          {partial && (
+            <article
+              className="message message-assistant"
+              aria-label="Réponse en cours"
+            >
+              <span className="agent-avatar">
+                <img src={logo} alt="" />
+              </span>
+              <div className="message-body">
+                <div className="message-byline">
+                  <strong>QCE</strong>
+                  <span>Réponse en cours</span>
+                </div>
+                <p className="stream-text">{partial}</p>
+              </div>
+            </article>
+          )}
           {pending && (
             <div className="chat-notice" role="status">
-              <span className="progress-dot" /> Réponse simulée en cours…
+              <span className="progress-dot" />{" "}
+              {native
+                ? "Réponse locale en cours…"
+                : "Réponse simulée en cours…"}
             </div>
           )}
           {error && (
@@ -158,12 +191,13 @@ export function Chat({
             <div className="composer-metadata">
               <span className="model-chip">
                 <span
-                  className={`status-dot ${unavailable ? "dot-error" : "dot-simulated"}`}
+                  className={`status-dot ${unavailable ? "dot-error" : native ? "local-ready" : "dot-simulated"}`}
                 />
                 {model}
               </span>
               <span className="read-only">
-                <LockKeyhole size={13} /> Lecture seule
+                <LockKeyhole size={13} />{" "}
+                {native && !projectMode ? "Chat simple" : "Lecture seule"}
               </span>
             </div>
             {pending ? (
@@ -171,8 +205,10 @@ export function Chat({
                 className="send-button"
                 type="button"
                 onClick={onCancel}
-                title="Arrêter la simulation"
-                aria-label="Arrêter la simulation"
+                title={native ? "Arrêter la réponse" : "Arrêter la simulation"}
+                aria-label={
+                  native ? "Arrêter la réponse" : "Arrêter la simulation"
+                }
               >
                 <Square size={14} fill="currentColor" />
               </button>
@@ -190,7 +226,11 @@ export function Chat({
           </div>
         </form>
         <p className="composer-note">
-          Les réponses et les actions sont simulées.{" "}
+          {native
+            ? projectMode
+              ? "L’agent traite chaque demande séparément."
+              : "La conversation reste dans cette session."
+            : "Les réponses et les actions sont simulées."}{" "}
           <span>Maj + Entrée pour un saut de ligne</span>
         </p>
       </div>

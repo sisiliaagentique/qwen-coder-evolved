@@ -1398,3 +1398,50 @@ td small {
     animation: none;
   }
 }
+
+.live-directory h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-directory .icon-button {
+  width: 24px;
+  height: 24px;
+}
+.live-search {
+  display: grid;
+  gap: 7px;
+}
+.live-output {
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.file-preview-note {
+  padding: 8px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.file-next {
+  margin: 4px 7px 7px;
+}
+.local-ready {
+  background: var(--green);
+  box-shadow: 0 0 0 3px #213029;
+}
+.workspace-open {
+  margin-top: 3px;
+}
+
+.stream-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--secondary);
+}
+
+.settings-card dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

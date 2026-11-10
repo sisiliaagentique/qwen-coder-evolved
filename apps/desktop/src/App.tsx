@@ -1,5 +1,6 @@
 import {
   Activity,
+  ChartNoAxesColumnIncreasing,
   ChevronDown,
   ChevronRight,
   FlaskConical,
@@ -23,11 +24,19 @@ import {
 import logo from "../../../docs/assets/logo.png";
 import { Chat } from "./Chat";
 import { demo } from "./demo";
+import { engine, errorText, isNative, type ModelStatus } from "./engine";
 import { Inspector } from "./Inspector";
-import type { Conversation } from "./types";
-import { Audit, Settings } from "./Views";
+import type { Conversation, ToolEvent, Workspace } from "./types";
+import { Audit, Benchmarks, Settings } from "./Views";
 
-type Page = "chat" | "audit" | "settings";
+type Page = "chat" | "audit" | "settings" | "reports";
+
+const CHAT_WORKSPACE: Workspace = {
+  id: "chat",
+  label: "Chat simple",
+  branch: "",
+  files: [],
+};
 
 const timestamp = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit",
@@ -61,8 +70,19 @@ function freshConversation(workspaceId: string): Conversation {
 }
 
 export default function App() {
-  const [conversations, setConversations] = useState(demo.conversations);
-  const [activeId, setActiveId] = useState(demo.conversations[0].id);
+  const [conversations, setConversations] = useState(() =>
+    isNative ? [freshConversation(CHAT_WORKSPACE.id)] : demo.conversations,
+  );
+  const [activeId, setActiveId] = useState(conversations[0].id);
+  const [workspaces, setWorkspaces] = useState(
+    isNative ? [CHAT_WORKSPACE] : demo.workspaces,
+  );
+  const [status, setStatus] = useState<ModelStatus>();
+  const [statusError, setStatusError] = useState("");
+  const [checking, setChecking] = useState(isNative);
+  const [partial, setPartial] = useState("");
+  const [workspaceError, setWorkspaceError] = useState("");
+  const pickingWorkspace = useRef(false);
   const [page, setPage] = useState<Page>("chat");
   const [sidebarPreference, setSidebarPreference] = useState<boolean>();
   const [contextPreference, setContextPreference] = useState<boolean>();
@@ -81,18 +101,22 @@ export default function App() {
     page === "chat" && contextOpen && narrowContext && !sidebarOverlay;
 
   const active =
-    conversations.find((item) => item.id === activeId) ?? demo.conversations[0];
+    conversations.find((item) => item.id === activeId) ?? conversations[0];
   const workspace =
-    demo.workspaces.find((item) => item.id === active.workspaceId) ??
-    demo.workspaces[0];
+    workspaces.find((item) => item.id === active.workspaceId) ?? workspaces[0];
+  const projectMode = isNative && workspace.id !== CHAT_WORKSPACE.id;
+  const modelLabel = isNative && !status ? "LM Studio" : demo.model;
   const workConversations = conversations.filter(
     (item) => item.workspaceId === workspace.id,
   );
 
   const stop = useCallback(() => {
     activeRun.current?.abort();
-    activeRun.current = null;
-    setPending(false);
+    setPartial("");
+    if (!isNative) {
+      activeRun.current = null;
+      setPending(false);
+    }
   }, []);
 
   const switchConversation = useCallback(
@@ -147,6 +171,43 @@ export default function App() {
     };
   }, [sidebarOverlay, contextOverlay]);
 
+  const refreshStatus = useCallback(async () => {
+    setChecking(true);
+    setStatusError("");
+    try {
+      setStatus(await engine.status());
+    } catch (problem) {
+      setStatus(undefined);
+      setStatusError(errorText(problem, "LM Studio est indisponible."));
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isNative) void refreshStatus();
+  }, [refreshStatus]);
+
+  async function pickWorkspace() {
+    if (pickingWorkspace.current) return;
+    pickingWorkspace.current = true;
+    setWorkspaceError("");
+    try {
+      const picked = await engine.pickWorkspace();
+      if (!picked) return;
+      setWorkspaces((items) =>
+        items.some((item) => item.id === picked.id)
+          ? items
+          : [...items, { ...picked, branch: "", files: [] }],
+      );
+      changeWorkspace(picked.id);
+    } catch (problem) {
+      setWorkspaceError(errorText(problem, "Impossible d’ouvrir le dossier."));
+    } finally {
+      pickingWorkspace.current = false;
+    }
+  }
+
   function changeWorkspace(id: string) {
     const existing = conversations.find((item) => item.workspaceId === id);
     if (existing) switchConversation(existing.id);
@@ -173,6 +234,7 @@ export default function App() {
       messages: [...item.messages, message],
     }));
     setError(null);
+    setPartial("");
     if (unavailable) {
       setError(
         "Modèle indisponible dans ce scénario. Tu peux changer le scénario dans Paramètres.",
@@ -183,21 +245,53 @@ export default function App() {
     activeRun.current = controller;
     setPending(true);
     try {
-      const reply = await demo.run(workspace, controller.signal, (event) => {
-        update((item) => ({ ...item, events: [...item.events, event] }));
-      });
+      const onEvent = (event: ToolEvent) => {
+        if (!controller.signal.aborted) {
+          update((item) => ({ ...item, events: [...item.events, event] }));
+        }
+      };
+      let reply: string;
+      if (isNative) {
+        const result = await engine.run(
+          projectMode ? workspace.id : undefined,
+          [...active.messages, message],
+          controller.signal,
+          onEvent,
+          (delta) => setPartial((current) => current + delta),
+        );
+        reply = result.answer;
+        if (projectMode && result.stop && result.stop !== "réponse") {
+          reply +=
+            "\n\n_L’agent a atteint sa limite d’exécution ou rencontré des erreurs répétées._";
+        }
+        if (!status && !controller.signal.aborted) void refreshStatus();
+      } else {
+        reply = await demo.run(workspace, controller.signal, onEvent);
+      }
+      if (controller.signal.aborted) return;
+      if (!reply.trim()) throw "Le modèle a renvoyé une réponse vide.";
       const answer = {
         id: crypto.randomUUID(),
         role: "assistant" as const,
         text: reply,
       };
       update((item) => ({ ...item, messages: [...item.messages, answer] }));
-    } catch {
-      if (!controller.signal.aborted)
-        setError("La simulation a échoué. Tu peux envoyer un nouveau message.");
+    } catch (problem) {
+      if (!controller.signal.aborted) {
+        setError(
+          errorText(
+            problem,
+            isNative
+              ? "La requête locale a échoué. Tu peux réessayer."
+              : "La simulation a échoué. Tu peux envoyer un nouveau message.",
+          ),
+        );
+        if (isNative) void refreshStatus();
+      }
     } finally {
       if (activeRun.current === controller) {
         activeRun.current = null;
+        setPartial("");
         setPending(false);
       }
     }
@@ -247,7 +341,7 @@ export default function App() {
               <h2>
                 Espaces de travail <ChevronDown size={13} />
               </h2>
-              {demo.workspaces.map((item) => (
+              {workspaces.map((item) => (
                 <button
                   className={`sidebar-item workspace-item ${item.id === workspace.id ? "selected-workspace" : ""}`}
                   type="button"
@@ -262,6 +356,23 @@ export default function App() {
                   )}
                 </button>
               ))}
+              {isNative && (
+                <button
+                  className="sidebar-item workspace-open"
+                  type="button"
+                  onClick={() => {
+                    void pickWorkspace();
+                  }}
+                >
+                  <Plus size={16} />
+                  <span>Ouvrir un dossier…</span>
+                </button>
+              )}
+              {workspaceError && (
+                <p className="panel-empty" role="alert">
+                  {workspaceError}
+                </p>
+              )}
             </nav>
             <nav aria-label="Conversations" className="sidebar-group">
               <h2>
@@ -296,6 +407,17 @@ export default function App() {
                 <Activity size={16} />
                 <span>Journal d’audit</span>
               </button>
+              {isNative && (
+                <button
+                  className={`sidebar-item ${page === "reports" ? "current-page" : ""}`}
+                  type="button"
+                  aria-current={page === "reports" ? "page" : undefined}
+                  onClick={() => navigate("reports")}
+                >
+                  <ChartNoAxesColumnIncreasing size={16} />
+                  <span>Benchmarks</span>
+                </button>
+              )}
               <button
                 className={`sidebar-item ${page === "settings" ? "current-page" : ""}`}
                 type="button"
@@ -312,7 +434,9 @@ export default function App() {
               </span>
               <div>
                 <strong>Mode local</strong>
-                <small>Données de démonstration</small>
+                <small>
+                  {isNative ? "Lecture seule" : "Données de démonstration"}
+                </small>
               </div>
             </div>
           </div>
@@ -348,12 +472,22 @@ export default function App() {
               ? "Agent"
               : page === "audit"
                 ? "Audit"
-                : "Paramètres"}
+                : page === "reports"
+                  ? "Benchmarks"
+                  : "Paramètres"}
           </strong>
         </div>
         <div className="topbar-actions">
           <span className="demo-badge">
-            <FlaskConical size={14} /> Mode démo
+            {isNative ? (
+              <>
+                <ShieldCheck size={14} /> Local
+              </>
+            ) : (
+              <>
+                <FlaskConical size={14} /> Mode démo
+              </>
+            )}
           </span>
           {page === "chat" && (
             <button
@@ -379,19 +513,40 @@ export default function App() {
                 </span>
                 <h1>{active.title}</h1>
                 <div className="workspace-meta">
-                  <GitBranch size={14} />
-                  <span>{workspace.branch}</span>
-                  <span className="meta-separator" />
-                  <span>Projet fictif</span>
+                  {isNative ? (
+                    <>
+                      <ShieldCheck size={14} />
+                      <span>
+                        {projectMode ? "Agent · lecture seule" : "Chat simple"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <GitBranch size={14} />
+                      <span>{workspace.branch}</span>
+                      <span className="meta-separator" />
+                      <span>Projet fictif</span>
+                    </>
+                  )}
                 </div>
               </div>
               <span
-                className={`connection-label ${unavailable ? "connection-error" : ""}`}
+                className={`connection-label ${(isNative ? statusError : unavailable) ? "connection-error" : ""}`}
               >
                 <span
-                  className={`status-dot ${unavailable ? "dot-error" : "dot-simulated"}`}
+                  className={`status-dot ${isNative && status ? "local-ready" : (isNative ? statusError : unavailable) ? "dot-error" : "dot-simulated"}`}
                 />
-                {unavailable ? "Modèle indisponible · démo" : "Modèle simulé"}
+                {isNative
+                  ? checking
+                    ? "Vérification…"
+                    : status?.loaded
+                      ? "LM Studio connecté"
+                      : status
+                        ? "Modèle disponible"
+                        : "LM Studio indisponible"
+                  : unavailable
+                    ? "Modèle indisponible · démo"
+                    : "Modèle simulé"}
               </span>
             </header>
             <Chat
@@ -399,8 +554,11 @@ export default function App() {
               messages={active.messages}
               pending={pending}
               error={error}
-              model={demo.model}
-              unavailable={unavailable}
+              model={modelLabel}
+              unavailable={isNative ? Boolean(statusError) : unavailable}
+              native={isNative}
+              projectMode={projectMode}
+              partial={partial}
               onSend={(text) => {
                 void send(text);
               }}
@@ -408,12 +566,22 @@ export default function App() {
             />
           </>
         )}
-        {page === "audit" && <Audit conversations={conversations} />}
+        {page === "audit" && (
+          <Audit conversations={conversations} native={isNative} />
+        )}
+        {page === "reports" && <Benchmarks />}
         {page === "settings" && (
           <Settings
             model={demo.model}
             unavailable={unavailable}
             onSetUnavailable={setUnavailable}
+            native={isNative}
+            status={status}
+            statusError={statusError}
+            checking={checking}
+            onRefresh={() => {
+              void refreshStatus();
+            }}
           />
         )}
       </main>
@@ -431,6 +599,7 @@ export default function App() {
           <Inspector
             key={workspace.id}
             panelRef={context}
+            native={isNative}
             inert={sidebarOverlay}
             workspace={workspace}
             events={active.events}

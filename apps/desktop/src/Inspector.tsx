@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useState, type Ref } from "react";
+import { LiveFiles } from "./LiveFiles";
 import type {
   ToolDecision,
   ToolEvent,
@@ -136,12 +137,14 @@ export function Inspector({
   onClose,
   panelRef,
   inert,
+  native,
 }: {
   workspace: Workspace;
   events: ToolEvent[];
   onClose: () => void;
   panelRef: Ref<HTMLElement>;
   inert: boolean;
+  native: boolean;
 }) {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("files");
   const [selected, setSelected] = useState<WorkspaceFile | undefined>(() =>
@@ -199,100 +202,115 @@ export function Inspector({
       </div>
 
       <div className="inspector-section file-area">
-        <div className="file-browser">
-          {tab === "files" && (
-            <>
-              <div className="section-caption">
-                <ChevronDown size={14} />
-                <h3>Arborescence</h3>
-                <span className="caption-note">
-                  {workspace.files.length} fichiers
-                </span>
-              </div>
-              <FileTree
-                nodes={buildTree(workspace.files)}
-                selected={selected?.path}
-                onSelect={openFile}
-              />
-            </>
-          )}
-          {tab === "search" && (
-            <div className="context-search">
-              <label className="search-input">
-                <Search size={15} />
-                <input
-                  type="search"
-                  aria-label="Rechercher dans les fichiers de démo"
-                  placeholder="Nom ou contenu…"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
-              {search && matches.length === 0 ? (
-                <p className="panel-empty">Aucun fichier trouvé.</p>
-              ) : null}
-              {!search && (
-                <p className="panel-empty">
-                  Recherche dans les fichiers fictifs du workspace.
-                </p>
+        {native ? (
+          workspace.id === "chat" ? (
+            <p className="panel-empty">
+              Ouvre un dossier pour explorer ses fichiers et consulter Git.
+            </p>
+          ) : (
+            <LiveFiles key={tab} id={workspace.id} tab={tab} />
+          )
+        ) : (
+          <>
+            <div className="file-browser">
+              {tab === "files" && (
+                <>
+                  <div className="section-caption">
+                    <ChevronDown size={14} />
+                    <h3>Arborescence</h3>
+                    <span className="caption-note">
+                      {workspace.files.length} fichiers
+                    </span>
+                  </div>
+                  <FileTree
+                    nodes={buildTree(workspace.files)}
+                    selected={selected?.path}
+                    onSelect={openFile}
+                  />
+                </>
               )}
-              <ul className="search-results">
-                {matches.map((file) => (
-                  <li key={file.path}>
-                    <button
-                      className="tree-file"
-                      type="button"
-                      onClick={() => openFile(file)}
-                    >
-                      <FileIcon file={file} />
-                      <span>{file.path}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {tab === "search" && (
+                <div className="context-search">
+                  <label className="search-input">
+                    <Search size={15} />
+                    <input
+                      type="search"
+                      aria-label="Rechercher dans les fichiers de démo"
+                      placeholder="Nom ou contenu…"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                  </label>
+                  {search && matches.length === 0 ? (
+                    <p className="panel-empty">Aucun fichier trouvé.</p>
+                  ) : null}
+                  {!search && (
+                    <p className="panel-empty">
+                      Recherche dans les fichiers fictifs du workspace.
+                    </p>
+                  )}
+                  <ul className="search-results">
+                    {matches.map((file) => (
+                      <li key={file.path}>
+                        <button
+                          className="tree-file"
+                          type="button"
+                          onClick={() => openFile(file)}
+                        >
+                          <FileIcon file={file} />
+                          <span>{file.path}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {tab === "git" && (
+                <div className="git-summary">
+                  <div>
+                    <GitBranch size={16} />
+                    <strong>{workspace.branch}</strong>
+                    <span className="chip">Simulé</span>
+                  </div>
+                  <p>Aucun changement dans le dépôt fictif.</p>
+                </div>
+              )}
             </div>
-          )}
-          {tab === "git" && (
-            <div className="git-summary">
-              <div>
-                <GitBranch size={16} />
-                <strong>{workspace.branch}</strong>
-                <span className="chip">Simulé</span>
-              </div>
-              <p>Aucun changement dans le dépôt fictif.</p>
-            </div>
-          )}
-        </div>
-        {preview && selected && tab !== "git" && (
-          <section className="file-preview" aria-label="Aperçu du fichier">
-            <div>
-              <LockKeyhole size={13} />
-              <span title={selected.path}>{selected.path}</span>
-              <button
-                className="icon-button"
-                type="button"
-                title="Fermer l’aperçu"
-                aria-label="Fermer l’aperçu"
-                onClick={() => setPreview(false)}
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <pre tabIndex={0}>{selected.content}</pre>
-          </section>
+            {preview && selected && tab !== "git" && (
+              <section className="file-preview" aria-label="Aperçu du fichier">
+                <div>
+                  <LockKeyhole size={13} />
+                  <span title={selected.path}>{selected.path}</span>
+                  <button
+                    className="icon-button"
+                    type="button"
+                    title="Fermer l’aperçu"
+                    aria-label="Fermer l’aperçu"
+                    onClick={() => setPreview(false)}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <pre tabIndex={0}>{selected.content}</pre>
+              </section>
+            )}
+          </>
         )}
       </div>
 
       <div className="inspector-section activity-area">
         <div className="section-caption">
           <Activity size={15} />
-          <h3>Activité simulée</h3>
+          <h3>{native ? "Activité de l’agent" : "Activité simulée"}</h3>
           <span className="counter">{events.length}</span>
         </div>
         {events.length === 0 ? (
           <p className="panel-empty">Aucune action pour cette conversation.</p>
         ) : (
-          <ol className="activity-list" aria-label="Actions simulées">
+          <ol
+            className="activity-list"
+            aria-label={native ? "Actions de l’agent" : "Actions simulées"}
+          >
             {events.slice(-12).map((event) => (
               <li key={event.id}>
                 <span
