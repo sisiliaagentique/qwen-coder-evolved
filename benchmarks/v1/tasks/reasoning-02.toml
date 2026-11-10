@@ -1,0 +1,33 @@
+id = "reasoning-02"
+category = "reasoning"
+split = "test"
+title = "Argument par défaut mutable"
+max_tokens = 400
+prompt = '''
+Qu'affiche ce programme Python ? Réfléchis brièvement, puis termine par une ligne au format exact
+`RÉPONSE: <sortie>`.
+
+```python
+def add(x, acc=[]):
+    acc.append(x)
+    return len(acc)
+
+add(1)
+add(2)
+print(add(3))
+```
+'''
+reference = "x"
+[grader]
+type = "answer"
+expected = "3"
+verify_language = "python"
+verify = '''
+def add(x, acc=[]):
+    acc.append(x)
+    return len(acc)
+
+add(1)
+add(2)
+print(add(3))
+'''

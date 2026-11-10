@@ -1,0 +1,33 @@
+id = "python-01"
+category = "python"
+language = "python"
+split = "dev"
+title = "Fusion d'intervalles"
+max_tokens = 700
+prompt = '''
+Écris une fonction Python `merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]`
+qui fusionne les intervalles fermés qui se chevauchent ou se touchent (ex. (1, 3) et (3, 5) -> (1, 5)).
+Le résultat est trié par début. L'entrée peut être vide ou non triée et ne doit pas être modifiée.
+'''
+reference = '''
+def merge_intervals(intervals):
+    out = []
+    for a, b in sorted(intervals):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+'''
+[grader]
+type = "exec"
+entrypoints = ["merge_intervals"]
+test = '''
+check("vide", lambda: merge_intervals([]) == [])
+check("simple", lambda: merge_intervals([(1, 3), (2, 6), (8, 10)]) == [(1, 6), (8, 10)])
+check("se touchent", lambda: merge_intervals([(1, 3), (3, 5)]) == [(1, 5)])
+check("non trié", lambda: merge_intervals([(8, 10), (1, 4), (2, 3)]) == [(1, 4), (8, 10)])
+check("inclus", lambda: merge_intervals([(1, 10), (2, 3), (4, 5)]) == [(1, 10)])
+_inp = [(5, 6), (1, 2)]
+check("entrée intacte", lambda: (merge_intervals(_inp), _inp)[1] == [(5, 6), (1, 2)])
+'''

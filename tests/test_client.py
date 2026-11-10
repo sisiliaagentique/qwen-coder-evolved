@@ -34,6 +34,13 @@ LOCK = ModelLock(api_model_id=MODEL, publisher="nyan-ame", quantization="Q4_K_S"
 USER = [{"role": "user", "content": "salut"}]
 
 
+def _close_qce_handlers() -> None:
+    root = logging.getLogger("qce")
+    for h in list(root.handlers):
+        root.removeHandler(h)
+        h.close()
+
+
 def make_client(url: str, **kw: Any) -> LMStudioClient:
     enforce = kw.pop("enforce_lock", True)
     s = replace(Settings(), base_url=url, timeout_s=kw.pop("timeout_s", 5), max_retries=kw.pop("max_retries", 2),
@@ -251,7 +258,7 @@ class CLITests(unittest.TestCase):
                 code = cli.main(["chat", "--no-stream", "écris hello world"])
         self.assertEqual(code, 0)
         self.assertIn("print('hi')", out.getvalue())
-        logging.getLogger("qce").handlers.clear()
+        _close_qce_handlers()
 
     def test_cli_reports_server_down(self) -> None:
         from qce import cli
@@ -261,7 +268,7 @@ class CLITests(unittest.TestCase):
             code = cli.main(["check"])
         self.assertEqual(code, 2)
         self.assertIn("ServerUnavailableError", err.getvalue())
-        logging.getLogger("qce").handlers.clear()
+        _close_qce_handlers()
 
 
 if __name__ == "__main__":

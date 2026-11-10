@@ -1,0 +1,27 @@
+id = "typescript-03"
+category = "typescript"
+language = "typescript"
+split = "test"
+title = "Mots les plus fréquents"
+max_tokens = 500
+prompt = '''
+Écris en TypeScript une fonction exportée `topKFrequent(words: string[], k: number): string[]`
+qui renvoie les k mots les plus fréquents, triés par fréquence décroissante puis par ordre alphabétique
+(comparaison simple de chaînes) en cas d'égalité. Si k dépasse le nombre de mots distincts, renvoie-les tous.
+'''
+reference = '''
+export function topKFrequent(words: string[], k: number): string[] {
+  const m = new Map<string, number>();
+  for (const w of words) m.set(w, (m.get(w) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, k).map((e) => e[0]);
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["topKFrequent"]
+test = '''
+await check("base", () => deepEqual(S.topKFrequent(["i", "love", "code", "i", "love", "coding"], 2), ["i", "love"]));
+await check("égalité alpha", () => deepEqual(S.topKFrequent(["b", "a", "c", "a", "b", "c"], 2), ["a", "b"]));
+await check("k trop grand", () => deepEqual(S.topKFrequent(["x", "y", "x"], 10), ["x", "y"]));
+await check("vide", () => deepEqual(S.topKFrequent([], 3), []));
+'''

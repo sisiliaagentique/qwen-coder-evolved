@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-11-10T12:26:52.723561+01:00",
+  "system": {
+    "os": {
+      "product": "macOS",
+      "version": "26.6.2",
+      "build": "25G83",
+      "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "arch": "arm64"
+    },
+    "cpu": {
+      "brand": "Apple M2",
+      "cores_total": "8",
+      "cores_perf": "4",
+      "cores_eff": "4"
+    },
+    "gpu": "Graphics/Displays:\n\n    Apple M2:\n\n      Chipset Model: Apple M2\n      Type: GPU\n      Bus: Built-In\n      Total Number of Cores: 10\n      Vendor: Apple (0x106b)\n      Metal Support: Metal 4\n      Displays:\n        Color LCD:\n          Display Type: Built-In Retina LCD\n          Resolution: 2560 x 1600 Retina\n          Main Display: Yes\n          Mirror: Off\n          Online: Yes\n          Automatically Adjust Brightness: No\n          Connection Type: Internal",
+    "memory": {
+      "total_bytes": "17179869184",
+      "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\nSystem-wide memory free percentage: 29%",
+      "swap": "total = 12288.00M  used = 11339.50M  free = 948.50M  (encrypted)"
+    },
+    "disk_home": {
+      "total_gb": 494.4,
+      "free_gb": 22.7
+    },
+    "tools": {
+      "python3": "Python 3.15.1",
+      "pip3": "pip 26.2.2 from /opt/homebrew/lib/python3.15/site-packages/pip (python 3.15)",
+      "uv": "uv 0.13.0 (Homebrew 2026-10-09 aarch64-apple-darwin)",
+      "conda": null,
+      "node": "v26.8.1",
+      "npm": "11.19.0",
+      "git": "git version 2.55.0",
+      "brew": "Homebrew 7.0.12",
+      "docker": null,
+      "lms": "\u001b[38;5;166m   __   __  ___  ______          ___        _______   ____\u001b[0m\n\u001b[38;5;214m  / /  /  |/  / / __/ /___ _____/ (_)__    / ___/ /  /  _/\u001b[0m\n\u001b[38;5;226m / /__/ /|_/ / _\\ \\/ __/ // / _  / / _ \\  / /__/ /___/ /  \u001b[0m\n\u001b[38;5;46m/____/_/  /_/ /___/\\__/\\_,_/\\_,_/_/\\___/  \\___/____/___/  \u001b[0m\n\nlms is LM Studio's CLI utility for your models, server, and inference runtime.\nCLI commit: 0b2a176\n\nDocs: https://lmstudio.ai/docs/developer\nJoin our Discord: https://discord.gg/lmstudio\nContribute: https://github.com/lmstudio-ai/lms"
+    },
+    "python_runtime": "3.15.1 (main, Oct 21 2026, 05:55:12) [Clang 21.0.0 (clang-2100.3.34.2)]"
+  },
+  "model": {
+    "expected": {
+      "_comment": "Empreinte de référence du modèle original. NE JAMAIS modifier le fichier GGUF. Toute divergence de hash = arrêt et alerte.",
+      "publisher": "nyan-ame",
+      "repo": "Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+      "api_model_id": "qwen2.5-coder-7b-instruct-abliterated",
+      "gguf_path": "~/.lmstudio/models/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF/Qwen2.5-Coder-7B-Instruct-Abliterated-Q4_K_S.gguf",
+      "size_bytes": 4457769024,
+      "sha256": "7229d42af86ed5a1f32aa4007632c0860fd0f5cb65f100b259a47ab62665bc09",
+      "config_json_sha256": "45320c309764e49e2411b677ddb63a310ba9accb9234dd1d194fb98b1b8bf6c4",
+      "base_model": "Qwen2.5-Coder-7B-Instruct (Alibaba Qwen)",
+      "architecture": "qwen2",
+      "params": "7.6B",
+      "quantization": "Q4_K_S (GGUF v3, file_type 14)",
+      "context_native": 32768,
+      "context_loaded_default": 4096,
+      "tool_calling_template": "Hermes-style <tool_call> JSON (présent dans tokenizer.chat_template)",
+      "recorded_at": "2026-11-10T10:12:00+01:00"
+    },
+    "exists": true,
+    "size_bytes": 4457769024,
+    "sha256": "7229d42af86ed5a1f32aa4007632c0860fd0f5cb65f100b259a47ab62665bc09",
+    "intact": true
+  }
+}

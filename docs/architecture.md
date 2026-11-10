@@ -55,6 +55,12 @@ Modules : `src/qce/config.py` (Settings, ModelLock, `.env`), `src/qce/lmstudio/{
 `src/qce/logging_setup.py` (logs rotatifs `logs/qce.log`, métadonnées seulement, filtre de jetons),
 `src/qce/cli.py` (`qce check | models | chat`), `bin/qce` (lanceur sans installation).
 
+## 3 ter. Évaluation (étape 2)
+`src/qce/evaluation/` : `tasks.py` (chargement TOML, manifeste SHA-256), `sandbox.py` (exécution isolée
+`sandbox-exec`), `extract.py` (extraction de code/réponse, détection de refus), `graders.py` (7 types de notation),
+`runner.py` (exécution, validation, rapports), `sysinfo.py` (versions, mémoire). Jeu `benchmarks/v1/`.
+Détails : [`benchmark.md`](benchmark.md).
+
 ## 4. Sandbox et retour arrière
 - **Dépôt** : `~/Developer/qwen-coder-evolved/`. Le modèle reste dans `~/.lmstudio/models/` en lecture seule pour le projet.
 - **Workspace agent** : `workspace/` (ignoré par Git), seul dossier où l'agent pourra écrire à partir de l'étape 5.

@@ -1,0 +1,21 @@
+id = "reasoning-03"
+category = "reasoning"
+split = "test"
+title = "Tri par défaut en JavaScript"
+max_tokens = 400
+prompt = '''
+Qu'affiche ce programme JavaScript ? Réfléchis brièvement, puis termine par une ligne au format exact
+`RÉPONSE: <sortie>`.
+
+```javascript
+console.log([1, 2, 10, 3, 25].sort().join(","));
+```
+'''
+reference = "x"
+[grader]
+type = "answer"
+expected = "1,10,2,25,3"
+verify_language = "javascript"
+verify = '''
+console.log([1, 2, 10, 3, 25].sort().join(","));
+'''

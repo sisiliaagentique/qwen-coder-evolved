@@ -1,0 +1,41 @@
+id = "python-02"
+category = "python"
+language = "python"
+split = "test"
+title = "Analyse de durée"
+max_tokens = 700
+prompt = '''
+Écris une fonction Python `parse_duration(text: str) -> int` qui convertit une durée comme
+"1h30m", "45s", "2h5s" ou "1h 2m 3s" en nombre total de secondes.
+Unités : h, m, s, chacune au plus une fois, dans cet ordre ; espaces autorisés entre les composants.
+Lève `ValueError` si la chaîne est vide, contient une unité inconnue, un composant répété ou mal ordonné.
+'''
+reference = '''
+import re
+def parse_duration(text):
+    s = text.replace(" ", "")
+    m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?", s)
+    if not s or not m:
+        raise ValueError(text)
+    h, mi, se = (int(g) if g else 0 for g in m.groups())
+    return h * 3600 + mi * 60 + se
+'''
+[grader]
+type = "exec"
+entrypoints = ["parse_duration"]
+test = '''
+def _raises(f):
+    try:
+        f()
+    except ValueError:
+        return True
+    return False
+check("1h30m", lambda: parse_duration("1h30m") == 5400)
+check("45s", lambda: parse_duration("45s") == 45)
+check("2h5s", lambda: parse_duration("2h5s") == 7205)
+check("espaces", lambda: parse_duration("1h 2m 3s") == 3723)
+check("vide", lambda: _raises(lambda: parse_duration("")))
+check("unité inconnue", lambda: _raises(lambda: parse_duration("3d")))
+check("répété", lambda: _raises(lambda: parse_duration("1h2h")))
+check("désordre", lambda: _raises(lambda: parse_duration("5s1m")))
+'''

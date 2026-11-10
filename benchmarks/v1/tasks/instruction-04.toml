@@ -1,0 +1,20 @@
+id = "instruction-04"
+category = "instruction"
+split = "test"
+title = "Uniquement un bloc de code"
+max_tokens = 200
+prompt = '''
+Écris une fonction Python `add(a, b)` qui renvoie la somme. Réponds avec un seul bloc de code, sans aucune
+phrase avant ou après le bloc.
+'''
+reference = '''```python
+def add(a, b):
+    return a + b
+```'''
+[grader]
+type = "checks"
+checks = [
+  { kind = "code_fences", count = 1 },
+  { kind = "regex", pattern = '\A\s*```[^\n]*\n[\s\S]*```\s*\Z' },
+  { kind = "regex", pattern = 'def add\(\s*a\s*,\s*b\s*\)' },
+]

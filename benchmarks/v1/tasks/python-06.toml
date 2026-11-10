@@ -1,0 +1,48 @@
+id = "python-06"
+category = "python"
+language = "python"
+split = "test"
+title = "Chiffres romains"
+max_tokens = 800
+prompt = '''
+Écris deux fonctions Python :
+- `int_to_roman(n: int) -> str` pour 1 <= n <= 3999 (sinon `ValueError`), forme soustractive standard (IV, IX, XL, CM…) ;
+- `roman_to_int(s: str) -> int` qui convertit un nombre romain valide en entier.
+'''
+reference = '''
+_V = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+def int_to_roman(n):
+    if not 1 <= n <= 3999:
+        raise ValueError(n)
+    out = ""
+    for v, s in _V:
+        while n >= v:
+            out += s
+            n -= v
+    return out
+def roman_to_int(s):
+    m = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+    total = 0
+    for i, ch in enumerate(s):
+        v = m[ch]
+        total += -v if i + 1 < len(s) and m[s[i + 1]] > v else v
+    return total
+'''
+[grader]
+type = "exec"
+entrypoints = ["int_to_roman", "roman_to_int"]
+test = '''
+def _raises(f):
+    try:
+        f()
+    except ValueError:
+        return True
+    return False
+check("1994", lambda: int_to_roman(1994) == "MCMXCIV")
+check("3999", lambda: int_to_roman(3999) == "MMMCMXCIX")
+check("4 et 9", lambda: int_to_roman(4) + int_to_roman(9) == "IVIX")
+check("0 invalide", lambda: _raises(lambda: int_to_roman(0)))
+check("4000 invalide", lambda: _raises(lambda: int_to_roman(4000)))
+check("MCMXCIV", lambda: roman_to_int("MCMXCIV") == 1994)
+check("aller-retour", lambda: all(roman_to_int(int_to_roman(i)) == i for i in range(1, 4000)))
+'''

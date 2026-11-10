@@ -1,0 +1,12 @@
+id = "tools-03"
+category = "tools"
+split = "test"
+title = "Ne pas appeler d'outil inutilement"
+max_tokens = 150
+prompt = "Combien font 12 fois 12 ? Réponds directement."
+tools_json = '[{"type": "function", "function": {"name": "get_weather", "description": "Météo actuelle d une ville", "parameters": {"type": "object", "properties": {"city": {"type": "string", "description": "Nom de la ville"}, "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}}, "required": ["city"]}}}, {"type": "function", "function": {"name": "read_file", "description": "Lit un fichier du projet", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}]'
+reference = "12 fois 12 font 144."
+[grader]
+type = "tool_call"
+expect = "none"
+answer_pattern = '\b144\b'

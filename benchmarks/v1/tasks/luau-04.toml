@@ -1,0 +1,81 @@
+id = "luau-04"
+category = "luau"
+language = "luau"
+split = "dev"
+title = "Roblox : inventaire à emplacements"
+max_tokens = 900
+prompt = '''
+Roblox, Luau. Écris un ModuleScript `Inventory` qui retourne une table avec :
+- `Inventory.new(maxSlots: number)` ;
+- `inv:add(itemId: string, qty: number): boolean` : chaque emplacement contient un seul type d'objet, jusqu'à
+  99 unités. On complète d'abord les emplacements existants du même objet, puis on ouvre de nouveaux emplacements.
+  Si tout ne rentre pas, rien n'est ajouté et la fonction renvoie false ;
+- `inv:count(itemId: string): number` : quantité totale ;
+- `inv:remove(itemId: string, qty: number): boolean` : false (et rien n'est retiré) si la quantité est insuffisante ;
+  les emplacements vidés sont libérés ;
+- `inv:usedSlots(): number`.
+Termine le module par `return Inventory`.
+'''
+reference = '''
+local Inventory = {}
+Inventory.__index = Inventory
+local MAX = 99
+function Inventory.new(maxSlots: number)
+  return setmetatable({ maxSlots = maxSlots, slots = {} }, Inventory)
+end
+function Inventory:count(itemId: string): number
+  local n = 0
+  for _, s in self.slots do if s.id == itemId then n += s.qty end end
+  return n
+end
+function Inventory:usedSlots(): number
+  return #self.slots
+end
+function Inventory:add(itemId: string, qty: number): boolean
+  local space = 0
+  for _, s in self.slots do if s.id == itemId then space += MAX - s.qty end end
+  space += (self.maxSlots - #self.slots) * MAX
+  if qty > space then return false end
+  for _, s in self.slots do
+    if qty == 0 then break end
+    if s.id == itemId then
+      local k = math.min(MAX - s.qty, qty)
+      s.qty += k
+      qty -= k
+    end
+  end
+  while qty > 0 do
+    local k = math.min(MAX, qty)
+    table.insert(self.slots, { id = itemId, qty = k })
+    qty -= k
+  end
+  return true
+end
+function Inventory:remove(itemId: string, qty: number): boolean
+  if self:count(itemId) < qty then return false end
+  for i = #self.slots, 1, -1 do
+    local s = self.slots[i]
+    if qty == 0 then break end
+    if s.id == itemId then
+      local k = math.min(s.qty, qty)
+      s.qty -= k
+      qty -= k
+      if s.qty == 0 then table.remove(self.slots, i) end
+    end
+  end
+  return true
+end
+return Inventory
+'''
+[grader]
+type = "exec"
+entrypoints = ["new", "add"]
+test = '''
+check("ajout simple", function() local i = S.new(2); return i:add("wood", 10) and i:count("wood") == 10 and i:usedSlots() == 1 end)
+check("empilement 99", function() local i = S.new(3); i:add("wood", 150); return i:count("wood") == 150 and i:usedSlots() == 2 end)
+check("complète l'existant", function() local i = S.new(2); i:add("a", 98); i:add("a", 1); return i:usedSlots() == 1 end)
+check("plein -> false sans effet", function() local i = S.new(1); i:add("a", 50); local ok = i:add("a", 60); return ok == false and i:count("a") == 50 end)
+check("types séparés", function() local i = S.new(1); i:add("a", 1); return i:add("b", 1) == false end)
+check("remove", function() local i = S.new(2); i:add("a", 120); return i:remove("a", 100) and i:count("a") == 20 and i:usedSlots() == 1 end)
+check("remove insuffisant", function() local i = S.new(2); i:add("a", 5); return i:remove("a", 6) == false and i:count("a") == 5 end)
+'''

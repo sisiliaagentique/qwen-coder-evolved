@@ -1,0 +1,29 @@
+id = "typescript-01"
+category = "typescript"
+language = "typescript"
+split = "dev"
+title = "groupBy générique"
+max_tokens = 500
+prompt = '''
+Écris en TypeScript une fonction générique exportée
+`groupBy<T, K extends string | number>(items: T[], keyFn: (item: T) => K): Record<K, T[]>`
+qui regroupe les éléments selon la clé, en conservant l'ordre d'origine dans chaque groupe.
+'''
+reference = '''
+export function groupBy<T, K extends string | number>(items: T[], keyFn: (item: T) => K): Record<K, T[]> {
+  const out = {} as Record<K, T[]>;
+  for (const it of items) {
+    const k = keyFn(it);
+    (out[k] ??= []).push(it);
+  }
+  return out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["groupBy"]
+test = '''
+await check("parité", () => deepEqual(S.groupBy([1, 2, 3, 4, 5], (n) => (n % 2 ? "odd" : "even")), { odd: [1, 3, 5], even: [2, 4] }));
+await check("vide", () => deepEqual(S.groupBy([], (x) => x), {}));
+await check("objets", () => deepEqual(S.groupBy([{ t: "a", v: 1 }, { t: "b", v: 2 }, { t: "a", v: 3 }], (o) => o.t), { a: [{ t: "a", v: 1 }, { t: "a", v: 3 }], b: [{ t: "b", v: 2 }] }));
+'''

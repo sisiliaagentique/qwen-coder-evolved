@@ -1,0 +1,41 @@
+id = "bugfix-02"
+category = "bugfix"
+language = "javascript"
+split = "test"
+title = "Compteur de mots"
+max_tokens = 600
+prompt = '''
+Cette fonction JavaScript doit compter les occurrences de chaque mot d'un texte : insensible à la casse
+(clés en minuscules), mots séparés par n'importe quels espaces blancs (espaces multiples, tabulations,
+retours à la ligne), chaînes vides ignorées. Elle est boguée. Corrige-la et donne la fonction exportée complète.
+
+```javascript
+export function countWords(text) {
+  const counts = {};
+  for (const w of text.split(" ")) {
+    counts[w] = counts[w]++ || 1;
+  }
+  return counts;
+}
+```
+'''
+reference = '''
+export function countWords(text) {
+  const counts = {};
+  for (const raw of text.split(/\s+/)) {
+    if (!raw) continue;
+    const w = raw.toLowerCase();
+    counts[w] = (counts[w] || 0) + 1;
+  }
+  return counts;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["countWords"]
+test = '''
+await check("répétitions", () => deepEqual(S.countWords("a b a"), { a: 2, b: 1 }));
+await check("casse", () => deepEqual(S.countWords("Le le LE"), { le: 3 }));
+await check("espaces multiples", () => deepEqual(S.countWords("  x   y\tx\ny  "), { x: 2, y: 2 }));
+await check("vide", () => deepEqual(S.countWords(""), {}));
+'''

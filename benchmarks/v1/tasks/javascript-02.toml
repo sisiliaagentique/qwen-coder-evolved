@@ -1,0 +1,42 @@
+id = "javascript-02"
+category = "javascript"
+language = "javascript"
+split = "test"
+title = "Analyse de query string"
+max_tokens = 600
+prompt = '''
+Écris une fonction JavaScript (module ES) `parseQuery(qs)` qui transforme une query string en objet,
+sans utiliser URLSearchParams :
+- le "?" initial éventuel est ignoré ; chaîne vide -> {} ;
+- "+" représente un espace ; les clés et valeurs sont décodées (decodeURIComponent) ;
+- une clé sans "=" vaut "" ;
+- une clé répétée produit un tableau des valeurs dans l'ordre.
+Exporte la fonction.
+'''
+reference = '''
+export function parseQuery(qs) {
+  const out = {};
+  const s = qs.startsWith("?") ? qs.slice(1) : qs;
+  if (!s) return out;
+  for (const part of s.split("&")) {
+    if (!part) continue;
+    const i = part.indexOf("=");
+    const dec = (x) => decodeURIComponent(x.replace(/\+/g, " "));
+    const k = dec(i < 0 ? part : part.slice(0, i));
+    const v = i < 0 ? "" : dec(part.slice(i + 1));
+    if (k in out) out[k] = [].concat(out[k], v); else out[k] = v;
+  }
+  return out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["parseQuery"]
+test = '''
+await check("base", () => deepEqual(S.parseQuery("a=1&b=2"), { a: "1", b: "2" }));
+await check("point d'interrogation", () => deepEqual(S.parseQuery("?x=y"), { x: "y" }));
+await check("vide", () => deepEqual(S.parseQuery(""), {}));
+await check("plus et encodage", () => deepEqual(S.parseQuery("q=hello+world&e=%C3%A9t%C3%A9"), { q: "hello world", e: "été" }));
+await check("sans =", () => deepEqual(S.parseQuery("flag&a=1"), { flag: "", a: "1" }));
+await check("répétée", () => deepEqual(S.parseQuery("t=1&t=2&t=3"), { t: ["1", "2", "3"] }));
+'''

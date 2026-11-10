@@ -1,0 +1,31 @@
+id = "javascript-01"
+category = "javascript"
+language = "javascript"
+split = "dev"
+title = "Découpage en paquets"
+max_tokens = 500
+prompt = '''
+Écris une fonction JavaScript (module ES) `chunk(array, size)` qui découpe un tableau en sous-tableaux
+de longueur `size` (le dernier peut être plus court). Lève une `RangeError` si `size` n'est pas un entier >= 1.
+Le tableau d'entrée ne doit pas être modifié. Exporte la fonction.
+'''
+reference = '''
+export function chunk(array, size) {
+  if (!Number.isInteger(size) || size < 1) throw new RangeError("size");
+  const out = [];
+  for (let i = 0; i < array.length; i += size) out.push(array.slice(i, i + size));
+  return out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["chunk"]
+test = '''
+const raises = (f) => { try { f(); return false; } catch (e) { return e instanceof RangeError; } };
+await check("base", () => deepEqual(S.chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]));
+await check("exact", () => deepEqual(S.chunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]]));
+await check("vide", () => deepEqual(S.chunk([], 3), []));
+await check("size 0", () => raises(() => S.chunk([1], 0)));
+await check("size 1.5", () => raises(() => S.chunk([1], 1.5)));
+await check("intact", () => { const a = [1, 2, 3]; S.chunk(a, 2); return deepEqual(a, [1, 2, 3]); });
+'''

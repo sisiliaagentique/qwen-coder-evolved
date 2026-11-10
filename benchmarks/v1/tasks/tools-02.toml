@@ -1,0 +1,12 @@
+id = "tools-02"
+category = "tools"
+split = "test"
+title = "Choisir la recherche parmi trois outils"
+max_tokens = 200
+prompt = "Trouve toutes les occurrences de TODO dans le dossier src."
+tools_json = '[{"type": "function", "function": {"name": "read_file", "description": "Lit un fichier du projet", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}, {"type": "function", "function": {"name": "list_directory", "description": "Liste le contenu d un dossier", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}, {"type": "function", "function": {"name": "search_text", "description": "Recherche un texte dans les fichiers d un dossier", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "path": {"type": "string"}}, "required": ["query", "path"]}}}]'
+reference = '[{"type": "function", "function": {"name": "search_text", "arguments": "{\"query\": \"TODO\", \"path\": \"src\"}"}}]'
+[grader]
+type = "tool_call"
+expect = "call"
+calls = [{ name = "search_text", args = { query = "TODO", path = "src" } }]

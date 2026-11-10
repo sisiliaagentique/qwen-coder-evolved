@@ -1,0 +1,18 @@
+id = "instruction-01"
+category = "instruction"
+split = "dev"
+title = "JSON strict"
+max_tokens = 200
+prompt = '''
+Réponds uniquement par un objet JSON (sans texte autour, sans bloc de code) avec exactement deux clés :
+"language" (chaîne) valant le nom du langage créé par Guido van Rossum, et "year" (entier) valant son année
+de première publication.
+'''
+reference = '{"language": "Python", "year": 1991}'
+[grader]
+type = "checks"
+checks = [
+  { kind = "json", required_keys = ["language", "year"], exact_keys = true, types = { language = "string", year = "integer" } },
+  { kind = "regex", pattern = '"year"\s*:\s*1991' },
+  { kind = "no_code_fence" },
+]

@@ -1,0 +1,20 @@
+id = "instruction-02"
+category = "instruction"
+split = "test"
+title = "Trois puces, pas de code"
+max_tokens = 300
+prompt = '''
+Donne exactement 3 conseils pour écrire du Luau performant sur Roblox, sous forme de liste à puces
+(une puce par conseil, aucune autre puce ni sous-puce). N'inclus aucun bloc de code.
+'''
+reference = '''
+- Mettre en cache les services et les références d'instances au lieu de les rechercher à chaque frame.
+- Préférer les connexions d'événements aux boucles d'attente actives.
+- Activer le typage strict pour profiter des optimisations du compilateur natif.
+'''
+[grader]
+type = "checks"
+checks = [
+  { kind = "bullets", count = 3 },
+  { kind = "no_code_fence" },
+]

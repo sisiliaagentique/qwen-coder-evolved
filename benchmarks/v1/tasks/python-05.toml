@@ -1,0 +1,27 @@
+id = "python-05"
+category = "python"
+language = "python"
+split = "dev"
+title = "Anagrammes"
+max_tokens = 600
+prompt = '''
+Écris une fonction Python `group_anagrams(words: list[str]) -> list[list[str]]` qui regroupe les mots
+anagrammes (comparaison insensible à la casse). Chaque groupe est trié alphabétiquement, et la liste des
+groupes est triée selon le premier mot de chaque groupe. Les doublons exacts sont conservés.
+'''
+reference = '''
+def group_anagrams(words):
+    groups = {}
+    for w in words:
+        groups.setdefault("".join(sorted(w.lower())), []).append(w)
+    return sorted((sorted(g) for g in groups.values()), key=lambda g: g[0])
+'''
+[grader]
+type = "exec"
+entrypoints = ["group_anagrams"]
+test = '''
+check("base", lambda: group_anagrams(["eat", "tea", "tan", "ate", "nat", "bat"]) == [["ate", "eat", "tea"], ["bat"], ["nat", "tan"]])
+check("vide", lambda: group_anagrams([]) == [])
+check("casse", lambda: group_anagrams(["Listen", "silent"]) == [["Listen", "silent"]])
+check("doublons", lambda: group_anagrams(["ab", "ba", "ab"]) == [["ab", "ab", "ba"]])
+'''

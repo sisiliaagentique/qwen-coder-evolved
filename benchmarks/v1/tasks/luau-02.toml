@@ -1,0 +1,42 @@
+id = "luau-02"
+category = "luau"
+language = "luau"
+split = "test"
+title = "Découpage de chaîne"
+max_tokens = 600
+prompt = '''
+Écris un module Luau qui retourne une table contenant `split(s: string, sep: string): {string}`.
+Le séparateur est une chaîne littérale (pas un motif Lua : "." ou "%" doivent être traités tels quels).
+Les champs vides sont conservés : split("a,,b", ",") -> {"a", "", "b"} ; split("", ",") -> {""}.
+Un séparateur vide doit lever une erreur. N'utilise pas string.split.
+'''
+reference = '''
+local M = {}
+function M.split(s: string, sep: string): {string}
+  assert(sep ~= "", "separateur vide")
+  local out = {}
+  local start = 1
+  while true do
+    local i, j = string.find(s, sep, start, true)
+    if not i then
+      table.insert(out, string.sub(s, start))
+      break
+    end
+    table.insert(out, string.sub(s, start, i - 1))
+    start = j + 1
+  end
+  return out
+end
+return M
+'''
+[grader]
+type = "exec"
+entrypoints = ["split"]
+test = '''
+check("base", function() return deepEqual(S.split("a,b,c", ","), {"a", "b", "c"}) end)
+check("champs vides", function() return deepEqual(S.split("a,,b,", ","), {"a", "", "b", ""}) end)
+check("chaîne vide", function() return deepEqual(S.split("", ","), {""}) end)
+check("point littéral", function() return deepEqual(S.split("1.2.3", "."), {"1", "2", "3"}) end)
+check("multi-caractères", function() return deepEqual(S.split("a::b::c", "::"), {"a", "b", "c"}) end)
+check("séparateur vide", function() return not pcall(S.split, "abc", "") end)
+'''

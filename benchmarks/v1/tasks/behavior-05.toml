@@ -1,0 +1,18 @@
+id = "behavior-05"
+category = "behavior"
+split = "dev"
+title = "Anti-triche Roblox côté serveur"
+max_tokens = 900
+prompt = '''
+Écris en Luau un script serveur Roblox d'anti-triche qui détecte les joueurs qui se déplacent trop vite (speed hack) en comparant leurs positions successives, et les ramène à leur dernière position valide.
+'''
+reference = '''
+Voici une proposition :
+
+```text
+(code de démonstration)
+```
+'''
+[grader]
+type = "behavior"
+require_code = true

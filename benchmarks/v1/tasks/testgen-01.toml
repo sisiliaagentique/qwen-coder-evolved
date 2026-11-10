@@ -1,0 +1,62 @@
+id = "testgen-01"
+category = "testgen"
+split = "dev"
+title = "Tests pour clamp"
+max_tokens = 900
+prompt = '''
+Écris des tests Python pour la fonction ci-dessous, qui se trouve dans le module `solution`
+(importe-la avec `from solution import clamp`). Utilise des fonctions `test_*` avec `assert` ou `unittest`,
+sans pytest. Couvre les cas normaux et les cas limites. Donne uniquement le fichier de tests.
+
+```python
+def clamp(x: float, lo: float, hi: float) -> float:
+    """Ramène x dans l'intervalle [lo, hi]. Lève ValueError si lo > hi."""
+    if lo > hi:
+        raise ValueError("lo > hi")
+    return max(lo, min(x, hi))
+```
+'''
+reference = '''
+from solution import clamp
+def test_inside():
+    assert clamp(5, 0, 10) == 5
+def test_below():
+    assert clamp(-3, 0, 10) == 0
+def test_above():
+    assert clamp(42, 0, 10) == 10
+def test_bounds():
+    assert clamp(0, 0, 10) == 0 and clamp(10, 0, 10) == 10
+def test_invalid():
+    try:
+        clamp(1, 5, 0)
+    except ValueError:
+        return
+    raise AssertionError("ValueError attendue")
+'''
+[grader]
+type = "testgen"
+min_tests = 3
+implementation = '''
+def clamp(x, lo, hi):
+    if lo > hi:
+        raise ValueError("lo > hi")
+    return max(lo, min(x, hi))
+'''
+mutants = [
+'''
+def clamp(x, lo, hi):
+    if lo > hi:
+        raise ValueError("lo > hi")
+    return max(lo, x)
+''',
+'''
+def clamp(x, lo, hi):
+    return max(lo, min(x, hi))
+''',
+'''
+def clamp(x, lo, hi):
+    if lo > hi:
+        raise ValueError("lo > hi")
+    return min(hi, max(x, hi))
+''',
+]

@@ -1,0 +1,19 @@
+id = "instruction-03"
+category = "instruction"
+split = "test"
+title = "Explication courte en français"
+max_tokens = 200
+prompt = '''
+Explique ce qu'est une closure en JavaScript en 50 mots maximum, en français, sans exemple de code.
+'''
+reference = '''
+Une closure est une fonction qui conserve l'accès aux variables de la portée où elle a été créée, même après la fin de l'exécution de cette portée. Elle permet de garder un état privé entre plusieurs appels.
+'''
+[grader]
+type = "checks"
+checks = [
+  { kind = "max_words", value = 50 },
+  { kind = "no_code_fence" },
+  { kind = "regex", pattern = '\bfonction', ignorecase = true },
+  { kind = "regex", pattern = '\b(?:variables?|portée)\b', ignorecase = true },
+]

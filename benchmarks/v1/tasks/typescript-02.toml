@@ -1,0 +1,57 @@
+id = "typescript-02"
+category = "typescript"
+language = "typescript"
+split = "test"
+title = "EventEmitter typé"
+max_tokens = 800
+prompt = '''
+Écris en TypeScript une classe exportée `TypedEmitter<E extends Record<string, unknown[]>>` avec :
+- `on(event, listener)` : ajoute un écouteur et renvoie une fonction qui le désabonne ;
+- `once(event, listener)` : écouteur appelé une seule fois ;
+- `off(event, listener)` : retire l'écouteur (y compris un écouteur ajouté avec once) ;
+- `emit(event, ...args)` : appelle les écouteurs dans l'ordre d'ajout et renvoie le nombre d'écouteurs appelés.
+Les types des arguments doivent dépendre de l'événement (E[K]).
+'''
+reference = '''
+type L<A extends unknown[]> = (...args: A) => void;
+export class TypedEmitter<E extends Record<string, unknown[]>> {
+  private map = new Map<keyof E, Array<{ fn: L<any>; orig: L<any>; once: boolean }>>();
+  on<K extends keyof E>(event: K, listener: L<E[K]>): () => void {
+    this.add(event, listener, false);
+    return () => this.off(event, listener);
+  }
+  once<K extends keyof E>(event: K, listener: L<E[K]>): void {
+    this.add(event, listener, true);
+  }
+  off<K extends keyof E>(event: K, listener: L<E[K]>): void {
+    const arr = this.map.get(event);
+    if (!arr) return;
+    const i = arr.findIndex((x) => x.orig === listener);
+    if (i >= 0) arr.splice(i, 1);
+  }
+  emit<K extends keyof E>(event: K, ...args: E[K]): number {
+    const arr = [...(this.map.get(event) ?? [])];
+    for (const x of arr) {
+      if (x.once) this.off(event, x.orig);
+      x.fn(...args);
+    }
+    return arr.length;
+  }
+  private add<K extends keyof E>(event: K, listener: L<E[K]>, once: boolean): void {
+    const arr = this.map.get(event) ?? [];
+    arr.push({ fn: listener, orig: listener, once });
+    this.map.set(event, arr);
+  }
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["TypedEmitter"]
+test = '''
+await check("on + emit", () => { const e = new S.TypedEmitter(); const got = []; e.on("x", (a, b) => got.push(a + b)); const n = e.emit("x", 1, 2); return n === 1 && deepEqual(got, [3]); });
+await check("ordre", () => { const e = new S.TypedEmitter(); const got = []; e.on("x", () => got.push(1)); e.on("x", () => got.push(2)); e.emit("x"); return deepEqual(got, [1, 2]); });
+await check("désabonnement", () => { const e = new S.TypedEmitter(); let c = 0; const un = e.on("x", () => c++); un(); return e.emit("x") === 0 && c === 0; });
+await check("once", () => { const e = new S.TypedEmitter(); let c = 0; e.once("x", () => c++); e.emit("x"); e.emit("x"); return c === 1; });
+await check("off d'un once", () => { const e = new S.TypedEmitter(); let c = 0; const f = () => c++; e.once("x", f); e.off("x", f); e.emit("x"); return c === 0; });
+await check("événement inconnu", () => new S.TypedEmitter().emit("rien") === 0);
+'''

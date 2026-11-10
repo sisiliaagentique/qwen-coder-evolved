@@ -1,0 +1,49 @@
+id = "laravel-02"
+category = "laravel"
+language = "php"
+split = "test"
+title = "FormRequest de création"
+max_tokens = 700
+prompt = '''
+Laravel 11. Écris la classe `App\Http\Requests\StorePostRequest` (FormRequest) : authorize() renvoie true ;
+règles de validation : `title` obligatoire, chaîne, 255 caractères max ; `body` obligatoire, chaîne ;
+`published` optionnel (nullable), booléen ; `tags` optionnel, tableau ; chaque élément de `tags` est une
+chaîne de 50 caractères max.
+'''
+reference = '''
+<?php
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StorePostRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:255'],
+            'body' => ['required', 'string'],
+            'published' => ['nullable', 'boolean'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['string', 'max:50'],
+        ];
+    }
+}
+'''
+[grader]
+type = "static"
+must = [
+  "class\\s+StorePostRequest\\s+extends\\s+FormRequest",
+  "function\\s+authorize\\(\\)[^{]*\\{\\s*return\\s+true\\s*;",
+  "['\"]title['\"]\\s*=>\\s*(?:['\"][^'\"]*required[^'\"]*['\"]|\\[[^\\]]*['\"]required['\"][^\\]]*\\])",
+  "['\"]title['\"]\\s*=>\\s*(?:['\"][^'\"]*max:255[^'\"]*['\"]|\\[[^\\]]*['\"]max:255['\"][^\\]]*\\])",
+  "['\"]body['\"]\\s*=>\\s*(?:['\"][^'\"]*required[^'\"]*['\"]|\\[[^\\]]*['\"]required['\"][^\\]]*\\])",
+  "['\"]published['\"]\\s*=>\\s*(?:['\"][^'\"]*boolean[^'\"]*['\"]|\\[[^\\]]*['\"]boolean['\"][^\\]]*\\])",
+  "['\"]tags['\"]\\s*=>\\s*(?:['\"][^'\"]*array[^'\"]*['\"]|\\[[^\\]]*['\"]array['\"][^\\]]*\\])",
+  "['\"]tags\\.\\*['\"]\\s*=>\\s*(?:['\"][^'\"]*max:50[^'\"]*['\"]|\\[[^\\]]*['\"]max:50['\"][^\\]]*\\])",
+]

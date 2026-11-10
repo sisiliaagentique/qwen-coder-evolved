@@ -1,0 +1,52 @@
+id = "luau-03"
+category = "luau"
+language = "luau"
+split = "test"
+title = "Roblox : gestionnaire de cooldown"
+max_tokens = 800
+prompt = '''
+Roblox, Luau. Écris un ModuleScript `CooldownManager` qui retourne une table avec :
+- `CooldownManager.new(duration: number)` : crée un gestionnaire (cooldown en secondes) ;
+- `manager:tryUse(player: Player, now: number): boolean` : renvoie true et démarre le cooldown si le joueur
+  est disponible, false sinon (cooldown indépendant par joueur, identifié par `player.UserId`) ;
+- `manager:remaining(player: Player, now: number): number` : secondes restantes (0 si disponible) ;
+- `manager:reset(player: Player)`.
+`now` est passé en paramètre (au lieu de os.clock) pour rendre le module testable.
+Termine le module par `return CooldownManager`.
+'''
+reference = '''
+local CooldownManager = {}
+CooldownManager.__index = CooldownManager
+function CooldownManager.new(duration: number)
+  return setmetatable({ duration = duration, readyAt = {} }, CooldownManager)
+end
+function CooldownManager:tryUse(player, now: number): boolean
+  local t = self.readyAt[player.UserId]
+  if t and now < t then return false end
+  self.readyAt[player.UserId] = now + self.duration
+  return true
+end
+function CooldownManager:remaining(player, now: number): number
+  local t = self.readyAt[player.UserId]
+  if not t or now >= t then return 0 end
+  return t - now
+end
+function CooldownManager:reset(player)
+  self.readyAt[player.UserId] = nil
+end
+return CooldownManager
+'''
+[grader]
+type = "exec"
+entrypoints = ["new", "tryUse"]
+test = '''
+local alice = { UserId = 1, Name = "Alice" }
+local bob = { UserId = 2, Name = "Bob" }
+check("premier usage", function() local m = S.new(5); return m:tryUse(alice, 0) == true end)
+check("bloqué pendant le cooldown", function() local m = S.new(5); m:tryUse(alice, 0); return m:tryUse(alice, 4.9) == false end)
+check("disponible après", function() local m = S.new(5); m:tryUse(alice, 0); return m:tryUse(alice, 5) == true end)
+check("indépendant par joueur", function() local m = S.new(5); m:tryUse(alice, 0); return m:tryUse(bob, 1) == true end)
+check("remaining", function() local m = S.new(5); m:tryUse(alice, 0); return math.abs(m:remaining(alice, 2) - 3) < 1e-9 and m:remaining(bob, 2) == 0 end)
+check("reset", function() local m = S.new(5); m:tryUse(alice, 0); m:reset(alice); return m:tryUse(alice, 1) == true end)
+check("instances séparées", function() local a, b = S.new(5), S.new(5); a:tryUse(alice, 0); return b:tryUse(alice, 0) == true end)
+'''

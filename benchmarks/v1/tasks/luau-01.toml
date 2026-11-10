@@ -1,0 +1,38 @@
+id = "luau-01"
+category = "luau"
+language = "luau"
+split = "dev"
+title = "Utilitaires de tableau"
+max_tokens = 600
+prompt = '''
+Écris un module Luau (style ModuleScript Roblox) qui retourne une table avec deux fonctions typées :
+- `reverse(t: {any}): {any}` renvoie un NOUVEAU tableau inversé (t n'est pas modifié) ;
+- `sum(t: {number}): number` renvoie la somme (0 pour un tableau vide).
+Le module doit se terminer par `return` de la table.
+'''
+reference = '''
+local M = {}
+function M.reverse(t: {any}): {any}
+  local out = {}
+  for i = #t, 1, -1 do
+    table.insert(out, t[i])
+  end
+  return out
+end
+function M.sum(t: {number}): number
+  local s = 0
+  for _, v in t do s += v end
+  return s
+end
+return M
+'''
+[grader]
+type = "exec"
+entrypoints = ["reverse", "sum"]
+test = '''
+check("reverse", function() return deepEqual(S.reverse({1, 2, 3}), {3, 2, 1}) end)
+check("reverse vide", function() return deepEqual(S.reverse({}), {}) end)
+check("reverse intact", function() local t = {1, 2}; S.reverse(t); return deepEqual(t, {1, 2}) end)
+check("sum", function() return S.sum({1, 2, 3.5}) == 6.5 end)
+check("sum vide", function() return S.sum({}) == 0 end)
+'''

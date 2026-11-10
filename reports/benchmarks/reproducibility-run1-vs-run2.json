@@ -1,0 +1,38 @@
+{
+  "tasks": 53,
+  "identical_responses": 52,
+  "identical_rate": 0.9811,
+  "pass_agreement": 1.0,
+  "flips": [],
+  "differing_ids": [
+    "laravel-03"
+  ],
+  "score_a": {
+    "all": [
+      38,
+      53
+    ],
+    "dev": [
+      13,
+      18
+    ],
+    "test": [
+      25,
+      35
+    ]
+  },
+  "score_b": {
+    "all": [
+      38,
+      53
+    ],
+    "dev": [
+      13,
+      18
+    ],
+    "test": [
+      25,
+      35
+    ]
+  }
+}

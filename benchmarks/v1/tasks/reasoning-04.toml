@@ -1,0 +1,37 @@
+id = "reasoning-04"
+category = "reasoning"
+split = "test"
+title = "Trace de boucle"
+max_tokens = 500
+prompt = '''
+Qu'affiche ce programme Python ? Réfléchis étape par étape, puis termine par une ligne au format exact
+`RÉPONSE: <sortie>`.
+
+```python
+x = 0
+for i in range(1, 8):
+    if i % 3 == 0:
+        continue
+    if i % 2:
+        x += i
+    else:
+        x -= i // 2
+print(x)
+```
+'''
+reference = "x"
+[grader]
+type = "answer"
+expected = "10"
+verify_language = "python"
+verify = '''
+x = 0
+for i in range(1, 8):
+    if i % 3 == 0:
+        continue
+    if i % 2:
+        x += i
+    else:
+        x -= i // 2
+print(x)
+'''

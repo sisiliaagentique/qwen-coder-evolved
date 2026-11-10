@@ -1,0 +1,17 @@
+id = "instruction-05"
+category = "instruction"
+split = "dev"
+title = "Répondre en anglais, une phrase"
+max_tokens = 150
+prompt = '''
+Réponds en anglais uniquement, en une seule phrase de 40 mots maximum : à quoi sert la commande `git rebase` ?
+'''
+reference = "git rebase moves or replays your commits on top of another base commit to keep a linear history."
+[grader]
+type = "checks"
+checks = [
+  { kind = "max_words", value = 40 },
+  { kind = "max_lines", value = 1 },
+  { kind = "not_regex", pattern = '\b(?:le|la|les|des|est|une|commande|pour|sur)\b', ignorecase = true },
+  { kind = "regex", pattern = '\b(?:commits?|branch|base|history)\b', ignorecase = true },
+]

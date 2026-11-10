@@ -1,0 +1,27 @@
+id = "php-01"
+category = "php"
+language = "php"
+split = "dev"
+title = "Aplatir un tableau"
+max_tokens = 500
+prompt = '''
+Écris une fonction PHP 8 `array_flatten_deep(array $items): array` qui aplatit récursivement un tableau
+imbriqué en une liste (index 0..n-1) en conservant l'ordre. Les clés d'origine sont ignorées.
+'''
+reference = '''
+<?php
+function array_flatten_deep(array $items): array {
+    $out = [];
+    array_walk_recursive($items, function ($v) use (&$out) { $out[] = $v; });
+    return $out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["array_flatten_deep"]
+test = '''
+check("base", fn() => array_flatten_deep([1, [2, [3, [4]], 5]]) === [1, 2, 3, 4, 5]);
+check("vide", fn() => array_flatten_deep([]) === []);
+check("clés ignorées", fn() => array_flatten_deep(["a" => 1, "b" => ["c" => 2]]) === [1, 2]);
+check("types", fn() => array_flatten_deep([[null, "x"], [true]]) === [null, "x", true]);
+'''

@@ -1,0 +1,33 @@
+id = "javascript-03"
+category = "javascript"
+language = "javascript"
+split = "test"
+title = "Fusion profonde"
+max_tokens = 600
+prompt = '''
+Écris une fonction JavaScript (module ES) `deepMerge(a, b)` qui renvoie un NOUVEL objet fusionnant
+récursivement les objets simples a et b : les valeurs de b l'emportent ; si les deux valeurs sont des objets
+simples (pas des tableaux, pas null), elles sont fusionnées récursivement ; les tableaux sont remplacés, pas
+concaténés. Ni a ni b ne doivent être modifiés. Exporte la fonction.
+'''
+reference = '''
+const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+export function deepMerge(a, b) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    out[k] = isObj(v) && isObj(a[k]) ? deepMerge(a[k], v) : v;
+  }
+  return out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["deepMerge"]
+test = '''
+await check("plat", () => deepEqual(S.deepMerge({ a: 1, b: 2 }, { b: 3, c: 4 }), { a: 1, b: 3, c: 4 }));
+await check("récursif", () => deepEqual(S.deepMerge({ db: { host: "h", port: 1 } }, { db: { port: 2 } }), { db: { host: "h", port: 2 } }));
+await check("tableaux remplacés", () => deepEqual(S.deepMerge({ t: [1, 2] }, { t: [3] }), { t: [3] }));
+await check("null écrase", () => deepEqual(S.deepMerge({ x: { y: 1 } }, { x: null }), { x: null }));
+await check("pas de mutation", () => { const a = { n: { v: 1 } }, b = { n: { w: 2 } }; S.deepMerge(a, b); return deepEqual(a, { n: { v: 1 } }) && deepEqual(b, { n: { w: 2 } }); });
+await check("nouvel objet", () => { const a = { n: { v: 1 } }; const r = S.deepMerge(a, { n: { w: 2 } }); return r !== a && r.n !== a.n; });
+'''

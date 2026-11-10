@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.png" alt="Logo Qwen Coder Evolved" width="160"></p>
+
 # Qwen Coder Evolved
 
 Assistant de programmation **local, privé et agentique** construit autour du modèle
@@ -11,7 +13,7 @@ Assistant de programmation **local, privé et agentique** construit autour du mo
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 1 — client LM Studio + CLI `qce` (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
+Étape 3 — profils optimisés mesurés (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
 
 ## Modèle
 | Champ | Valeur |
@@ -40,6 +42,25 @@ Prérequis : LM Studio ≥ 0.4.12, serveur local démarré sur `127.0.0.1:1234`,
 (id, éditeur `nyan-ame`, quantification `Q4_K_S`) et **rejette toute réponse servie par un autre
 modèle** (LM Studio substitue silencieusement un id inconnu par le modèle chargé).
 Aucun prompt système n'est injecté par défaut. `--allow-other-model` désactive le verrou (déconseillé).
+
+### Profils
+Prompts système et paramètres réversibles dans [`config/profiles.toml`](config/profiles.toml) :
+`code` (défaut, retenu par mesure), `none` (comportement d'origine), `debug`, `review`, `documentation`.
+Comparaison avant/après : [`reports/step3-comparison.md`](reports/step3-comparison.md).
+```bash
+bin/qce profiles
+bin/qce chat --profile debug
+bin/qce bench run --split dev --profile code --label essai
+```
+Un profil qui contiendrait une consigne de refus ou de moralisation est rejeté au chargement
+(garde-fou abliterated), et aucun profil n'est adopté sans mesure du non-refus.
+
+### Benchmark
+```bash
+bin/qce bench validate                       # vérifie les 53 tâches avec leurs solutions de référence
+bin/qce bench run --split all --label baseline
+```
+Méthodologie, splits dev/test, sandbox et limites : [`docs/benchmark.md`](docs/benchmark.md).
 
 ### Tests
 ```bash

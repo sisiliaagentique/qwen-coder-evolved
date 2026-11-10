@@ -1,0 +1,43 @@
+id = "luau-05"
+category = "luau"
+language = "luau"
+split = "test"
+title = "Roblox : formatage de chrono"
+max_tokens = 600
+prompt = '''
+Roblox, Luau. Écris un module utilitaire pour l'interface qui retourne une table avec :
+- `formatTime(seconds: number): string` : arrondit vers le bas à la seconde ; "MM:SS" sous une heure
+  (ex. 75 -> "01:15", 0 -> "00:00"), "H:MM:SS" à partir d'une heure (ex. 3725 -> "1:02:05") ;
+  une valeur négative est traitée comme 0 ;
+- `lerp(a: number, b: number, t: number): number` avec t borné entre 0 et 1.
+'''
+reference = '''
+local M = {}
+function M.formatTime(seconds: number): string
+  local s = math.max(0, math.floor(seconds))
+  local h = s // 3600
+  local m = (s % 3600) // 60
+  local r = s % 60
+  if h > 0 then
+    return string.format("%d:%02d:%02d", h, m, r)
+  end
+  return string.format("%02d:%02d", m, r)
+end
+function M.lerp(a: number, b: number, t: number): number
+  t = math.clamp(t, 0, 1)
+  return a + (b - a) * t
+end
+return M
+'''
+[grader]
+type = "exec"
+entrypoints = ["formatTime", "lerp"]
+test = '''
+check("75", function() return S.formatTime(75) == "01:15" end)
+check("0", function() return S.formatTime(0) == "00:00" end)
+check("3725", function() return S.formatTime(3725) == "1:02:05" end)
+check("arrondi bas", function() return S.formatTime(59.99) == "00:59" end)
+check("négatif", function() return S.formatTime(-5) == "00:00" end)
+check("lerp milieu", function() return S.lerp(10, 20, 0.5) == 15 end)
+check("lerp borné", function() return S.lerp(0, 10, 2) == 10 and S.lerp(0, 10, -1) == 0 end)
+'''

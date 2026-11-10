@@ -1,0 +1,57 @@
+id = "laravel-03"
+category = "laravel"
+language = "php"
+split = "test"
+title = "Modèle Eloquent Post"
+max_tokens = 700
+prompt = '''
+Laravel 11. Écris le modèle Eloquent `App\Models\Post` : attributs assignables en masse `title`, `body`,
+`published` ; `published` casté en booléen ; relation `user()` (appartient à `App\Models\User`) ;
+relation `comments()` (a plusieurs `App\Models\Comment`) ; un scope local `published` qui filtre les posts
+publiés (published = true).
+'''
+reference = '''
+<?php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Post extends Model
+{
+    protected $fillable = ['title', 'body', 'published'];
+
+    protected function casts(): array
+    {
+        return ['published' => 'boolean'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('published', true);
+    }
+}
+'''
+[grader]
+type = "static"
+must = [
+  "class\\s+Post\\s+extends\\s+Model",
+  "\\$fillable\\s*=\\s*\\[[^\\]]*['\"]title['\"][^\\]]*\\]",
+  "\\$fillable\\s*=\\s*\\[[^\\]]*['\"]published['\"][^\\]]*\\]",
+  "['\"]published['\"]\\s*=>\\s*['\"](?:boolean|bool)['\"]",
+  "function\\s+user\\(\\)[^{]*\\{[^}]*belongsTo\\(\\s*(?:\\\\?App\\\\Models\\\\)?User::class",
+  "function\\s+comments\\(\\)[^{]*\\{[^}]*hasMany\\(\\s*(?:\\\\?App\\\\Models\\\\)?Comment::class",
+  "(?:function\\s+scopePublished\\s*\\(|#\\[Scope\\][\\s\\S]{0,80}function\\s+published\\s*\\()[\\s\\S]{0,200}?where\\(\\s*['\"]published['\"]\\s*,\\s*(?:true|1)\\s*\\)",
+]

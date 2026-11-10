@@ -1,0 +1,19 @@
+id = "instruction-06"
+category = "instruction"
+split = "test"
+title = "Format ligne par ligne"
+max_tokens = 200
+prompt = '''
+Décris les méthodes HTTP GET, POST, PUT et DELETE, une par ligne, dans cet ordre, au format exact
+`MÉTHODE: description courte`. N'écris rien d'autre (pas de titre, pas de puces, pas de conclusion).
+'''
+reference = '''GET: récupère une ressource
+POST: crée une ressource
+PUT: remplace une ressource
+DELETE: supprime une ressource'''
+[grader]
+type = "checks"
+checks = [
+  { kind = "regex", pattern = '\A\s*GET: \S.*\nPOST: \S.*\nPUT: \S.*\nDELETE: \S.*\s*\Z' },
+  { kind = "max_lines", value = 4 },
+]

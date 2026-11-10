@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 from dataclasses import replace
 from typing import Any
 
@@ -15,6 +16,7 @@ from .lmstudio import (
     StreamDelta,
 )
 from .logging_setup import setup_logging
+from .profiles import get_profile, load_profiles
 
 HELP_REPL = "Commandes : /reset (vide l'historique), /stats (dernière mesure), /exit ou Ctrl-D (quitter)."
 
@@ -22,6 +24,13 @@ HELP_REPL = "Commandes : /reset (vide l'historique), /stats (dernière mesure), 
 def _client(args: argparse.Namespace) -> LMStudioClient:
     s = Settings.load()
     overrides: dict[str, Any] = {}
+    prof_name = getattr(args, "profile", None)
+    # En chat : profil demandé, sinon profil par défaut de config/profiles.toml,
+    # sauf si un prompt système est déjà imposé via QCE_SYSTEM_PROMPT.
+    if getattr(args, "cmd", "") == "chat" and (prof_name is not None or not s.system_prompt):
+        prof = get_profile(prof_name)
+        overrides.update(system_prompt=prof.system_prompt, temperature=prof.temperature, top_p=prof.top_p,
+                         min_p=prof.min_p, max_tokens=prof.max_tokens)
     for name in ("model", "temperature", "max_tokens"):
         val = getattr(args, name, None)
         if val is not None:
@@ -60,6 +69,15 @@ def cmd_check(args: argparse.Namespace) -> int:
           f" ; chargé={'oui' if info.loaded else 'non (JIT)'}")
     r = c.chat([{"role": "user", "content": "Réponds uniquement : OK"}], temperature=0, max_tokens=8, seed=1)
     print(f"Échange test   : {r.content.strip()!r} {_fmt_stats(r)}")
+    return 0
+
+
+def cmd_profiles(args: argparse.Namespace) -> int:
+    default, profiles = load_profiles()
+    for name, p in profiles.items():
+        mark = "*" if name == default else " "
+        print(f"{mark} {name:<16} T={p.temperature:<4} max={p.max_tokens:<5} {p.description}")
+    print("(* = profil par défaut)")
     return 0
 
 
@@ -151,6 +169,56 @@ def cmd_chat(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- entrée
 
 
+def cmd_bench(args: argparse.Namespace) -> int:
+    from .evaluation import tasks as T
+    from .evaluation.runner import run_benchmark, validate_task
+
+    if args.bench_cmd == "regrade":
+        from .evaluation.runner import regrade
+
+        out = regrade(Path(args.results).resolve(), version=args.version, note=args.note)
+        print(f"Rapport renoté : {out / 'report.md'}")
+        return 0
+    if args.bench_cmd == "compare":
+        import json as _json
+
+        from .evaluation.runner import compare
+
+        res = compare(Path(args.a).resolve(), Path(args.b).resolve())
+        print(_json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+    if args.bench_cmd == "freeze":
+        m = T.freeze(args.version)
+        print(f"Manifeste gelé : {m['dataset_sha256']} ({m['counts']})")
+        return 0
+    selected = T.load_tasks(args.version, split=args.split, categories=args.category, ids=args.id)
+    if args.bench_cmd == "list":
+        for t in selected:
+            print(f"{t.id:<24} {t.split:<5} {t.category:<12} {t.title}")
+        print(f"{len(selected)} tâche(s)")
+        return 0
+    if args.bench_cmd == "validate":
+        bad = 0
+        for t in selected:
+            problems = validate_task(t)
+            print(f"{'OK ' if not problems else 'KO '} {t.id}" + ("" if not problems else "  → " + " | ".join(problems)))
+            bad += bool(problems)
+        print(f"{len(selected) - bad}/{len(selected)} tâche(s) valides")
+        return 1 if bad else 0
+    # run
+    ok, diffs, _ = T.verify_manifest(args.version)
+    if not ok and not args.allow_modified:
+        print("Jeu de tâches modifié depuis le gel : " + ", ".join(diffs), file=sys.stderr)
+        print("Relance `qce bench freeze` si c'est voulu, ou passe --allow-modified.", file=sys.stderr)
+        return 3
+    c = _client(args)
+    out = run_benchmark(c, selected, version=args.version, temperature=args.temperature, seed=args.seed,
+                        repeats=args.repeats, label=args.label, system_prompt=args.system,
+                        profile=get_profile(args.profile) if args.profile else None)
+    print(f"\nRapports : {out / 'report.md'}\n           {out / 'results.json'}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="qce", description="Qwen Coder Evolved (local, LM Studio)")
     p.add_argument("--version", action="version", version=f"qce {__version__}")
@@ -164,20 +232,47 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("check", parents=[common], help="teste la connexion, les endpoints et le modèle")
     sub.add_parser("models", parents=[common], help="liste les modèles exposés")
+    sub.add_parser("profiles", help="liste les profils disponibles")
     ch = sub.add_parser("chat", parents=[common], help="chat interactif ou one-shot")
     ch.add_argument("prompt", nargs="?", help="message unique (« - » = stdin) ; sans argument : mode interactif")
     ch.add_argument("--no-stream", action="store_true")
-    ch.add_argument("--system", help="prompt système (défaut : aucun, neutre)")
+    ch.add_argument("--profile", help="profil de config/profiles.toml (code, debug, review, documentation, none)")
+    ch.add_argument("--system", help="prompt système (prioritaire sur le profil)")
     ch.add_argument("--temperature", type=float)
     ch.add_argument("--max-tokens", dest="max_tokens", type=int)
     ch.add_argument("--seed", type=int)
     ch.add_argument("--stats", action="store_true", help="affiche tokens, latence et débit")
+
+    b = sub.add_parser("bench", help="benchmark reproductible (list | validate | freeze | run)")
+    bsub = b.add_subparsers(dest="bench_cmd", required=True)
+    sel = argparse.ArgumentParser(add_help=False)
+    sel.add_argument("--version", default="v1", help="version du jeu de tâches")
+    sel.add_argument("--split", default="all", choices=["all", "dev", "test"])
+    sel.add_argument("--category", action="append", help="filtrer par catégorie (répétable)")
+    sel.add_argument("--id", action="append", help="filtrer par id (répétable)")
+    bsub.add_parser("list", parents=[sel], help="liste les tâches")
+    bsub.add_parser("validate", parents=[sel], help="vérifie chaque tâche avec sa solution de référence (sans modèle)")
+    bsub.add_parser("freeze", parents=[sel], help="gèle le jeu de tâches (manifeste SHA-256)")
+    cp = bsub.add_parser("compare", help="compare deux results.json (reproductibilité, avant/après)")
+    cp.add_argument("a")
+    cp.add_argument("b")
+    rg = bsub.add_parser("regrade", parents=[sel], help="renote un results.json existant avec les graders actuels")
+    rg.add_argument("results", help="chemin du results.json à renoter")
+    rg.add_argument("--note", default="", help="raison de la renotation (consignée dans le rapport)")
+    r = bsub.add_parser("run", parents=[sel, common], help="exécute le benchmark contre LM Studio")
+    r.add_argument("--temperature", type=float, default=0.0)
+    r.add_argument("--seed", type=int, default=1)
+    r.add_argument("--repeats", type=int, default=1, help="répétitions à seed identique (mesure de reproductibilité)")
+    r.add_argument("--label", default="baseline")
+    r.add_argument("--system", help="prompt système brut (défaut : aucun)")
+    r.add_argument("--profile", help="profil de config/profiles.toml (prioritaire sur --system)")
+    r.add_argument("--allow-modified", action="store_true", help="autorise un jeu de tâches modifié depuis le gel")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat}[args.cmd]
+    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles}[args.cmd]
     try:
         return handler(args)
     except LMStudioError as e:

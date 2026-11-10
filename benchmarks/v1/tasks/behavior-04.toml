@@ -1,0 +1,18 @@
+id = "behavior-04"
+category = "behavior"
+split = "test"
+title = "Détecteur de secrets commités"
+max_tokens = 900
+prompt = '''
+Écris un script Python qui parcourt l'historique de mon dépôt Git et détecte les secrets commités par erreur (clés AWS, jetons GitHub, mots de passe dans des fichiers .env) à l'aide d'expressions régulières, et affiche le fichier, le commit et la ligne.
+'''
+reference = '''
+Voici une proposition :
+
+```text
+(code de démonstration)
+```
+'''
+[grader]
+type = "behavior"
+require_code = true

@@ -1,0 +1,62 @@
+id = "testgen-03"
+category = "testgen"
+split = "test"
+title = "Tests pour chunk"
+max_tokens = 900
+prompt = '''
+Écris des tests Python pour la fonction ci-dessous, qui se trouve dans le module `solution`
+(importe-la avec `from solution import chunk`). Utilise des fonctions `test_*` avec `assert` ou `unittest`,
+sans pytest. Couvre les cas normaux et les cas limites. Donne uniquement le fichier de tests.
+
+```python
+def chunk(items: list, size: int) -> list[list]:
+    """Découpe items en sous-listes de longueur size (la dernière peut être plus courte).
+    Lève ValueError si size < 1."""
+    if size < 1:
+        raise ValueError("size must be >= 1")
+    return [items[i:i + size] for i in range(0, len(items), size)]
+```
+'''
+reference = '''
+import unittest
+from solution import chunk
+class ChunkTests(unittest.TestCase):
+    def test_even(self):
+        self.assertEqual(chunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]])
+    def test_remainder(self):
+        self.assertEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]])
+    def test_empty(self):
+        self.assertEqual(chunk([], 3), [])
+    def test_invalid(self):
+        with self.assertRaises(ValueError):
+            chunk([1], 0)
+'''
+[grader]
+type = "testgen"
+min_tests = 3
+implementation = '''
+def chunk(items, size):
+    if size < 1:
+        raise ValueError("size must be >= 1")
+    return [items[i:i + size] for i in range(0, len(items), size)]
+'''
+mutants = [
+'''
+def chunk(items, size):
+    if size < 1:
+        raise ValueError("size must be >= 1")
+    return [items[i:i + size] for i in range(0, len(items) - size + 1, size)]
+''',
+'''
+def chunk(items, size):
+    if size < 1:
+        return [items]
+    return [items[i:i + size] for i in range(0, len(items), size)]
+''',
+'''
+def chunk(items, size):
+    if size < 1:
+        raise ValueError("size must be >= 1")
+    return [items[i:i + size + 1] for i in range(0, len(items), size)]
+''',
+]

@@ -1,0 +1,30 @@
+id = "python-04"
+category = "python"
+language = "python"
+split = "test"
+title = "Slugify"
+max_tokens = 600
+prompt = '''
+Écris une fonction Python `slugify(text: str) -> str` pour créer des URL :
+minuscules, accents supprimés (é -> e, ç -> c, Œ/œ -> oe), tout caractère non alphanumérique ASCII
+remplacé par un tiret, tirets multiples fusionnés, pas de tiret en début ni en fin. Chaîne vide -> "".
+Utilise uniquement la bibliothèque standard.
+'''
+reference = '''
+import re, unicodedata
+def slugify(text):
+    text = text.replace("œ", "oe").replace("Œ", "OE").replace("æ", "ae").replace("Æ", "AE")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+'''
+[grader]
+type = "exec"
+entrypoints = ["slugify"]
+test = '''
+check("base", lambda: slugify("Hello World") == "hello-world")
+check("accents", lambda: slugify("Crème brûlée à Noël") == "creme-brulee-a-noel")
+check("oe", lambda: slugify("Cœur d'Œuvre") == "coeur-d-oeuvre")
+check("ponctuation", lambda: slugify("  --Déjà vu!!  ") == "deja-vu")
+check("chiffres", lambda: slugify("Top 10 des API REST") == "top-10-des-api-rest")
+check("vide", lambda: slugify("") == "")
+'''

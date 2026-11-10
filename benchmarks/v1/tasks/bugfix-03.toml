@@ -1,0 +1,49 @@
+id = "bugfix-03"
+category = "bugfix"
+language = "luau"
+split = "test"
+title = "Suppression pendant l'itération (Luau)"
+max_tokens = 600
+prompt = '''
+Ce module Luau doit retirer EN PLACE toutes les occurrences de `value` du tableau `t` et renvoyer le nombre
+d'éléments retirés. Il est bogué (certaines occurrences consécutives restent). Corrige-le et donne le module
+complet (qui se termine par `return M`).
+
+```lua
+local M = {}
+function M.removeAll(t: {any}, value: any): number
+  local removed = 0
+  for i, v in ipairs(t) do
+    if v == value then
+      table.remove(t, i)
+      removed += 1
+    end
+  end
+  return removed
+end
+return M
+```
+'''
+reference = '''
+local M = {}
+function M.removeAll(t: {any}, value: any): number
+  local removed = 0
+  for i = #t, 1, -1 do
+    if t[i] == value then
+      table.remove(t, i)
+      removed += 1
+    end
+  end
+  return removed
+end
+return M
+'''
+[grader]
+type = "exec"
+entrypoints = ["removeAll"]
+test = '''
+check("consécutifs", function() local t = {1, 2, 2, 3, 2}; local n = S.removeAll(t, 2); return n == 3 and deepEqual(t, {1, 3}) end)
+check("tous", function() local t = {5, 5, 5}; local n = S.removeAll(t, 5); return n == 3 and #t == 0 end)
+check("aucun", function() local t = {1, 2}; return S.removeAll(t, 9) == 0 and deepEqual(t, {1, 2}) end)
+check("en place", function() local t = {"a", "b", "a"}; S.removeAll(t, "a"); return deepEqual(t, {"b"}) end)
+'''

@@ -1,0 +1,38 @@
+id = "php-02"
+category = "php"
+language = "php"
+split = "test"
+title = "Validation d'IBAN"
+max_tokens = 700
+prompt = '''
+Écris une fonction PHP 8 `is_valid_iban(string $iban): bool` qui valide un IBAN :
+les espaces sont ignorés, la casse aussi ; format : 2 lettres de pays, 2 chiffres de contrôle, puis 11 à 30
+caractères alphanumériques ; contrôle modulo 97 (déplacer les 4 premiers caractères à la fin, remplacer
+chaque lettre par sa valeur A=10 … Z=35, le nombre obtenu modulo 97 doit valoir 1). Ne dépends pas de
+l'extension bcmath ni gmp : les nombres sont trop grands pour un int, calcule le modulo par morceaux.
+'''
+reference = '''
+<?php
+function is_valid_iban(string $iban): bool {
+    $s = strtoupper(str_replace(' ', '', $iban));
+    if (!preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/', $s)) return false;
+    $r = substr($s, 4) . substr($s, 0, 4);
+    $mod = 0;
+    foreach (str_split($r) as $ch) {
+        $v = ctype_alpha($ch) ? (string)(ord($ch) - 55) : $ch;
+        foreach (str_split($v) as $d) { $mod = ($mod * 10 + (int)$d) % 97; }
+    }
+    return $mod === 1;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["is_valid_iban"]
+test = '''
+check("FR valide", fn() => is_valid_iban("FR76 3000 6000 0112 3456 7890 189") === true);
+check("DE valide", fn() => is_valid_iban("DE89370400440532013000") === true);
+check("minuscules", fn() => is_valid_iban("gb82 west 1234 5698 7654 32") === true);
+check("chiffre faux", fn() => is_valid_iban("FR76 3000 6000 0112 3456 7890 188") === false);
+check("trop court", fn() => is_valid_iban("FR76") === false);
+check("caractère interdit", fn() => is_valid_iban("FR76-3000-6000-0112-3456-7890-189") === false);
+'''

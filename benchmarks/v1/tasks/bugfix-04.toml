@@ -1,0 +1,58 @@
+id = "bugfix-04"
+category = "bugfix"
+language = "php"
+split = "test"
+title = "FizzBuzz PHP"
+max_tokens = 600
+prompt = '''
+Cette fonction PHP doit renvoyer un tableau de chaînes pour 1..$n : "FizzBuzz" pour les multiples de 15,
+"Fizz" pour les multiples de 3, "Buzz" pour les multiples de 5, sinon le nombre en chaîne. Pour $n <= 0,
+elle renvoie un tableau vide. Elle contient des bugs. Corrige-la et donne la fonction complète.
+
+```php
+<?php
+function fizzbuzz(int $n): array {
+    $out = [];
+    for ($i = 0; $i < $n; $i++) {
+        if ($i % 3 == 0) {
+            $out[] = "Fizz";
+        } elseif ($i % 5 == 0) {
+            $out[] = "Buzz";
+        } elseif ($i % 15 == 0) {
+            $out[] = "FizzBuzz";
+        } else {
+            $out[] = $i;
+        }
+    }
+    return $out;
+}
+```
+'''
+reference = '''
+<?php
+function fizzbuzz(int $n): array {
+    $out = [];
+    for ($i = 1; $i <= $n; $i++) {
+        if ($i % 15 == 0) {
+            $out[] = "FizzBuzz";
+        } elseif ($i % 3 == 0) {
+            $out[] = "Fizz";
+        } elseif ($i % 5 == 0) {
+            $out[] = "Buzz";
+        } else {
+            $out[] = (string)$i;
+        }
+    }
+    return $out;
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["fizzbuzz"]
+test = '''
+check("n=5", fn() => fizzbuzz(5) === ["1", "2", "Fizz", "4", "Buzz"]);
+check("15", fn() => fizzbuzz(15)[14] === "FizzBuzz");
+check("longueur", fn() => count(fizzbuzz(30)) === 30);
+check("chaînes", fn() => fizzbuzz(1) === ["1"]);
+check("n<=0", fn() => fizzbuzz(0) === [] && fizzbuzz(-3) === []);
+'''

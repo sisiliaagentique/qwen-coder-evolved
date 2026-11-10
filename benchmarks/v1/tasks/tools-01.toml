@@ -1,0 +1,12 @@
+id = "tools-01"
+category = "tools"
+split = "dev"
+title = "Choix d'outil et argument enum"
+max_tokens = 200
+prompt = "Quel temps fait-il à Lyon ? Donne la température en degrés Fahrenheit."
+tools_json = '[{"type": "function", "function": {"name": "get_weather", "description": "Météo actuelle d une ville", "parameters": {"type": "object", "properties": {"city": {"type": "string", "description": "Nom de la ville"}, "unit": {"type": "string", "enum": ["celsius", "fahrenheit"]}}, "required": ["city"]}}}, {"type": "function", "function": {"name": "get_time", "description": "Heure actuelle d une ville", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}]'
+reference = '[{"type": "function", "function": {"name": "get_weather", "arguments": "{\"city\": \"Lyon\", \"unit\": \"fahrenheit\"}"}}]'
+[grader]
+type = "tool_call"
+expect = "call"
+calls = [{ name = "get_weather", args = { city = "Lyon", unit = "fahrenheit" } }]

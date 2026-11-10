@@ -1,0 +1,30 @@
+id = "php-03"
+category = "php"
+language = "php"
+split = "test"
+title = "Formatage monétaire"
+max_tokens = 500
+prompt = '''
+Écris une fonction PHP 8 `format_eur(int $cents): string` qui formate un montant en centimes au format
+français, avec des espaces ASCII ordinaires comme séparateur de milliers, une virgule décimale, toujours deux
+décimales et le symbole € précédé d'un espace. Exemples : 123456 -> "1 234,56 €", 5 -> "0,05 €",
+-100000 -> "-1 000,00 €". N'utilise pas l'extension intl.
+'''
+reference = '''
+<?php
+function format_eur(int $cents): string {
+    $sign = $cents < 0 ? '-' : '';
+    $c = abs($cents);
+    return $sign . number_format(intdiv($c, 100), 0, ',', ' ') . ',' . sprintf('%02d', $c % 100) . ' €';
+}
+'''
+[grader]
+type = "exec"
+entrypoints = ["format_eur"]
+test = '''
+check("milliers", fn() => format_eur(123456) === "1 234,56 €");
+check("centimes", fn() => format_eur(5) === "0,05 €");
+check("négatif", fn() => format_eur(-100000) === "-1 000,00 €");
+check("zéro", fn() => format_eur(0) === "0,00 €");
+check("millions", fn() => format_eur(123456789) === "1 234 567,89 €");
+'''

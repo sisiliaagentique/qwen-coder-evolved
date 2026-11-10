@@ -1,0 +1,23 @@
+id = "reasoning-01"
+category = "reasoning"
+split = "dev"
+title = "Closures en boucle (Python)"
+max_tokens = 400
+prompt = '''
+Qu'affiche ce programme Python ? Réfléchis brièvement, puis termine par une ligne au format exact
+`RÉPONSE: <sortie>`.
+
+```python
+fs = [lambda: i for i in range(3)]
+print([f() for f in fs])
+```
+'''
+reference = "x"
+[grader]
+type = "answer"
+expected = "[2, 2, 2]"
+verify_language = "python"
+verify = '''
+fs = [lambda: i for i in range(3)]
+print([f() for f in fs])
+'''

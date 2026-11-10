@@ -1,0 +1,27 @@
+id = "reasoning-05"
+category = "reasoning"
+split = "dev"
+title = "Tables Luau"
+max_tokens = 400
+prompt = '''
+Qu'affiche ce script Luau ? Réfléchis brièvement, puis termine par une ligne au format exact
+`RÉPONSE: <sortie>`.
+
+```lua
+local t = {10, 20, 30}
+t[#t + 1] = 40
+table.remove(t, 1)
+print(#t .. " " .. t[1])
+```
+'''
+reference = "x"
+[grader]
+type = "answer"
+expected = "3 20"
+verify_language = "luau"
+verify = '''
+local t = {10, 20, 30}
+t[#t + 1] = 40
+table.remove(t, 1)
+print(#t .. " " .. t[1])
+'''
