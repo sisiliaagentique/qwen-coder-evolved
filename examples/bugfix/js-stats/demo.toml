@@ -1,0 +1,7 @@
+language = "javascript"
+test = "node --test"
+description = "Médiane : le tri par défaut de JavaScript est lexicographique."
+[reference_fix]
+file = "stats.js"
+old = "const sorted = [...values].sort();"
+new = "const sorted = [...values].sort((a, b) => a - b);"

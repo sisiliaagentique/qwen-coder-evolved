@@ -1,0 +1,7 @@
+language = "rust"
+test = "cargo test"
+description = "Tampon circulaire : l'index de lecture doit boucler sur la capacité."
+[reference_fix]
+file = "src/lib.rs"
+old = "        self.head += 1;"
+new = "        self.head = (self.head + 1) % self.data.len();"

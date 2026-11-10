@@ -61,6 +61,37 @@ Modules : `src/qce/config.py` (Settings, ModelLock, `.env`), `src/qce/lmstudio/{
 `runner.py` (exécution, validation, rapports), `sysinfo.py` (versions, mémoire). Jeu `benchmarks/v1/`.
 Détails : [`benchmark.md`](benchmark.md).
 
+## 3 quater. Agent lecture seule (étape 4)
+```
+question ─► modèle (tool_calls) ─► validation ─► exécution ─► résultat (marqué « données ») ─► modèle …
+                                  │ schéma JSON strict (types, enum, bornes, clés inconnues)
+                                  │ politique Workspace (realpath, confinement, sensibles)
+                                  │ autorisation (auto lecture seule | --ask)
+                                  └ anti-répétition, limite d'itérations, arrêt après 3 erreurs
+```
+- `src/qce/permissions/policy.py` : `Workspace.resolve()` (confinement, liens, `..`), motifs sensibles, `Limits`.
+- `src/qce/tools/readonly.py` : 4 outils + schémas ; Git = liste fermée d'actions, options neutralisant hooks,
+  fsmonitor, pager, diff externe et textconv, config globale ignorée, exécuté sous `sandbox-exec` sans écriture
+  ni réseau ; le log Git n'expose ni noms ni e-mails.
+- `src/qce/agent/` : boucle, compaction du contexte (anciens résultats retirés, le plus récent tronqué mais
+  jamais supprimé), journal d'audit JSONL (métadonnées et empreintes seulement).
+
+## 3 quinquies. Écriture validée et annulable (étape 5)
+```
+appel d'outil d'écriture ─► Proposition (diff calculé, RIEN n'est écrit)
+   ─► validation humaine obligatoire (oui / non / non + commentaire renvoyé au modèle)
+   ─► application : cible inchangée depuis la proposition ? → écriture atomique (tmp + rename, mode conservé)
+   ─► journal + copie de l'état antérieur (data/checkpoints/<empreinte du workspace>/, hors workspace)
+qce changes undo : ordre inverse, refus si le fichier a été modifié depuis (conflit) sauf --force
+```
+- `src/qce/tools/write.py` : `create_directory`, `create_file`, `edit_file` (exact unique → tolérant aux espaces si
+  unique → erreur listant les lignes des occurrences), `insert_lines` ; interdits : hors workspace, sensibles, `.git/`,
+  écriture à travers un lien, > 100 Ko ; suggestions « fichier du même nom » quand un chemin est introuvable.
+- `src/qce/permissions/checkpoints.py` : journal JSONL en ajout seul, blobs par contenu, annulation avec conflits.
+- `src/qce/agent/edit_agent.py` : prompt agnostique du langage ; une écriture ratée bloque les suivantes sur le même
+  fichier dans le même tour ; relance unique si le modèle écrit un diff en texte au lieu d'appeler l'outil ; ≤ 30 écritures.
+- Journaux : jamais de contenu écrit (seulement sa taille), même pour les appels invalides.
+
 ## 4. Sandbox et retour arrière
 - **Dépôt** : `~/Developer/qwen-coder-evolved/`. Le modèle reste dans `~/.lmstudio/models/` en lecture seule pour le projet.
 - **Workspace agent** : `workspace/` (ignoré par Git), seul dossier où l'agent pourra écrire à partir de l'étape 5.

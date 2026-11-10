@@ -44,6 +44,9 @@ class TokenEstimator:
             if not isinstance(content, str):
                 content = str(content)
             total += PER_MESSAGE_OVERHEAD + math.ceil(len(content.encode("utf-8")) / self.bytes_per_token)
+            if m.get("tool_calls"):
+                # Les appels d'outils (nom + arguments JSON) font partie du prompt renvoyé au modèle.
+                total += math.ceil(len(json.dumps(m["tool_calls"], ensure_ascii=False).encode("utf-8")) / self.bytes_per_token)
         return total
 
     def estimate(self, messages: list[Message], tools: list[dict[str, Any]] | None = None) -> int:

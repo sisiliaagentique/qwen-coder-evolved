@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 from dataclasses import replace
 from typing import Any
@@ -70,6 +71,195 @@ def cmd_check(args: argparse.Namespace) -> int:
     r = c.chat([{"role": "user", "content": "Réponds uniquement : OK"}], temperature=0, max_tokens=8, seed=1)
     print(f"Échange test   : {r.content.strip()!r} {_fmt_stats(r)}")
     return 0
+
+
+def _color_diff(diff: str) -> str:
+    if not sys.stdout.isatty():
+        return diff
+    out = []
+    for ln in diff.splitlines():
+        if ln.startswith("+") and not ln.startswith("+++"):
+            out.append(f"\033[32m{ln}\033[0m")
+        elif ln.startswith("-") and not ln.startswith("---"):
+            out.append(f"\033[31m{ln}\033[0m")
+        elif ln.startswith("@@"):
+            out.append(f"\033[36m{ln}\033[0m")
+        else:
+            out.append(ln)
+    return "\n".join(out)
+
+
+def _interactive_write_approver(p: Any) -> tuple[bool, str]:
+    from .tools.write import describe_proposal
+
+    print("\n" + "─" * 72)
+    print(_color_diff(describe_proposal(p)))
+    print("─" * 72)
+    try:
+        ans = input("Appliquer ? [o]ui / [N]on / [c] refuser avec un commentaire : ").strip().lower()
+    except EOFError:
+        return False, ""
+    if ans in {"o", "oui", "y", "yes"}:
+        return True, ""
+    if ans in {"c", "commentaire"}:
+        try:
+            return False, input("Commentaire pour le modèle : ").strip()
+        except EOFError:
+            return False, ""
+    return False, ""
+
+
+def _interactive_command_approver(argv: list[str], decision: Any) -> tuple[bool, str]:
+    import shlex
+
+    print("\n" + "─" * 72)
+    print(f"Commande proposée : {shlex.join(argv)}")
+    print(f"Motif de validation : {decision.reason}")
+    if decision.network:
+        print("⚠ Cette commande aura accès au RÉSEAU.")
+    if decision.destructive:
+        print("⚠ Commande DESTRUCTIVE : vérifie que tu peux perdre ce qui sera supprimé ou réécrit.")
+    print("─" * 72)
+    try:
+        ans = input("Exécuter ? [o]ui / [N]on / [c] refuser avec un commentaire : ").strip().lower()
+    except EOFError:
+        return False, ""
+    if ans in {"o", "oui", "y", "yes"}:
+        return True, ""
+    if ans in {"c", "commentaire"}:
+        try:
+            return False, input("Commentaire pour le modèle : ").strip()
+        except EOFError:
+            return False, ""
+    return False, ""
+
+
+def cmd_fix(args: argparse.Namespace) -> int:
+    from .agent import DEFAULT_PROTECTED, AuditLog, run_fix
+    from .permissions import Limits, Workspace
+
+    c = _client(args)
+    c.verify_model()
+    ws = Workspace(Path(args.workspace).expanduser(), limits=Limits(max_iterations=args.max_iterations))
+    protect = (args.protect or []) if args.protect is not None else DEFAULT_PROTECTED
+    print(f"Workspace : {ws.root}")
+    print(f"Tests : {args.test}  |  cycles max : {args.max_cycles}  |  itérations par cycle : {args.max_iterations}")
+    print("Écritures : diff + TA validation ; commandes : bac à sable sans réseau, validation si risque")
+    print(f"Fichiers protégés : {'motifs de test par défaut' if args.protect is None else ', '.join(protect) or 'aucun'}\n")
+    audit = AuditLog(c.settings.log_dir / "agent-audit.jsonl")
+    rep = run_fix(c, ws, args.test, _interactive_write_approver, _interactive_command_approver, max_cycles=args.max_cycles,
+                  protected=protect, on_event=lambda e: print(e.line(), flush=True),
+                  on_progress=lambda m: print(f"== {m}", flush=True), audit=audit)
+    final = rep.final
+    print(f"\nRésultat : {'SUCCÈS — tests verts' if rep.success else 'ÉCHEC'} (arrêt : {rep.stopped}, {len(rep.cycles)} cycle(s))")
+    if final is not None:
+        print(final.summary()[-3000:])
+    print(f"Annulation possible : bin/qce changes list --workspace {ws.root}")
+    return 0 if rep.success else 1
+
+
+def cmd_agent(args: argparse.Namespace) -> int:
+    from .agent import AuditLog, EditAgent, ReadOnlyAgent
+    from .permissions import Limits, Workspace
+
+    from .permissions.checkpoints import CheckpointStore
+
+    if args.commands and not args.edit:
+        print("Erreur : --commands nécessite --edit.", file=sys.stderr)
+        return 2
+    if args.edit and args.workspace is None:
+        print("Erreur : --edit exige un --workspace explicite (dossier où l'agent pourra écrire).", file=sys.stderr)
+        return 2
+    c = _client(args)
+    c.verify_model()
+    max_it = args.max_iterations or (12 if args.edit else 8)
+    ws = Workspace(Path(args.workspace or ".").expanduser(), limits=Limits(max_iterations=max_it),
+                   allow_sensitive=args.allow_sensitive)
+    print(ws.describe().replace("Mode : LECTURE SEULE (aucune écriture, aucune commande arbitraire)",
+                                "Mode : ÉDITION — chaque écriture affichée en diff et soumise à TA validation ; aucune commande"
+                                if args.edit else "Mode : LECTURE SEULE (aucune écriture, aucune commande arbitraire)"))
+    if args.edit:
+        print("Outils d'écriture : create_directory, create_file (sans écrasement silencieux), edit_file, insert_lines"
+              + (" ; run_command (bac à sable, validation si risque)" if args.commands else ""))
+        print("Annulation : bin/qce changes undo --workspace " + str(ws.root) + " --session <id>")
+    else:
+        print(f"Validation : {'chaque appel demandé à l’utilisateur (--ask)' if args.ask else 'automatique (outils en lecture seule)'}")
+    audit = AuditLog(c.settings.log_dir / "agent-audit.jsonl")
+    print(f"Journal d'audit : {audit.path} (session {audit.session})\n")
+
+    def ask(name: str, a: dict[str, Any]) -> bool:
+        shown = ", ".join(f"{k}={v!r}" for k, v in a.items())
+        try:
+            return input(f"Autoriser {name}({shown}) ? [o/N] ").strip().lower() in {"o", "oui", "y", "yes"}
+        except EOFError:
+            return False
+
+    question = sys.stdin.read() if args.question == "-" else args.question
+    agent: ReadOnlyAgent
+    if args.edit:
+        from .tools.executor import Executor
+
+        store = CheckpointStore(ws.root)
+        agent = EditAgent(c, ws, write_approver=_interactive_write_approver, on_event=lambda e: print(e.line(), flush=True),
+                          audit=audit, temperature=args.temperature, seed=args.seed, store=store,
+                          executor=Executor(ws, store=store) if args.commands else None,
+                          command_approver=_interactive_command_approver if args.commands else None)
+        print(f"Session de changements : {agent.store.session}\n")
+    else:
+        agent = ReadOnlyAgent(c, ws, approver=ask if args.ask else None, on_event=lambda e: print(e.line(), flush=True),
+                              audit=audit, temperature=args.temperature, seed=args.seed)
+    t0 = time.perf_counter()
+    res = agent.run(question)
+    print("\n" + res.answer)
+    print(f"\n[{res.iterations} itération(s), {len(res.events)} appel(s) d'outil, arrêt : {res.stopped}, "
+          f"{res.prompt_tokens}+{res.completion_tokens} tokens, {time.perf_counter() - t0:.1f} s]", file=sys.stderr)
+    return 0
+
+
+def cmd_changes(args: argparse.Namespace) -> int:
+    from .permissions.checkpoints import CheckpointStore
+
+    store = CheckpointStore(Path(args.workspace).expanduser())
+    changes = store.changes()
+    if args.changes_cmd == "list":
+        if not changes:
+            print("Aucun changement enregistré pour ce workspace.")
+            return 0
+        for sess in store.sessions():
+            items = [c for c in changes if c.session == sess]
+            print(f"Session {sess} — {sum(not c.undone for c in items)}/{len(items)} actif(s)")
+            for c in items:
+                print(f"  {c.id}  {'annulé ' if c.undone else 'actif  '} {c.op:<9} {c.path}  ({c.ts})")
+        return 0
+    if args.last:
+        targets = [c for c in changes if not c.undone][-1:]
+    elif args.session:
+        targets = [c for c in changes if c.session == args.session and not c.undone]
+    else:
+        targets = [c for c in changes if c.id in (args.change or []) and not c.undone]
+    if not targets:
+        print("Rien à annuler.")
+        return 0
+    print("Changements à annuler (du plus récent au plus ancien) :")
+    for c in reversed(targets):
+        action = ("supprimer le dossier vide" if c.op == "mkdir" else "supprimer le fichier créé" if c.op == "create"
+                  else "restaurer la version précédente")
+        print(f"  {c.id}  {c.path} → {action}")
+    if not args.yes:
+        try:
+            if input("Confirmer l'annulation ? [o/N] ").strip().lower() not in {"o", "oui", "y", "yes"}:
+                print("Annulation abandonnée.")
+                return 1
+        except EOFError:
+            return 1
+    rep = store.undo([c.id for c in targets], force=args.force)
+    for r in rep.reverted:
+        print(f"  ✔ annulé : {r}")
+    for r in rep.conflicts:
+        print(f"  ✖ conflit : {r}")
+    for r in rep.skipped:
+        print(f"  – {r}")
+    return 0 if not rep.conflicts else 4
 
 
 def cmd_profiles(args: argparse.Namespace) -> int:
@@ -233,6 +423,34 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check", parents=[common], help="teste la connexion, les endpoints et le modèle")
     sub.add_parser("models", parents=[common], help="liste les modèles exposés")
     sub.add_parser("profiles", help="liste les profils disponibles")
+    ag = sub.add_parser("agent", parents=[common], help="agent en lecture seule sur un projet (lister, lire, chercher, Git)")
+    ag.add_argument("question", help="question sur le projet (« - » = stdin)")
+    ag.add_argument("--workspace", default=None, help="racine du projet autorisé (défaut : dossier courant ; obligatoire avec --edit)")
+    ag.add_argument("--edit", action="store_true", help="mode édition : propose des écritures, chacune validée par toi")
+    ag.add_argument("--commands", action="store_true", help="avec --edit : autorise run_command (bac à sable, validation si risque)")
+    fx = sub.add_parser("fix", parents=[common], help="cycle borné : tests → correction (validée) → tests")
+    fx.add_argument("--workspace", required=True)
+    fx.add_argument("--test", required=True, help="commande de test, ex. « python3 -m unittest » ou « cargo test »")
+    fx.add_argument("--max-cycles", type=int, default=3)
+    fx.add_argument("--max-iterations", type=int, default=10, help="itérations de l'agent par cycle")
+    fx.add_argument("--protect", action="append", help="motif glob protégé en écriture (répétable ; défaut : fichiers de test)")
+    ag.add_argument("--ask", action="store_true", help="demander une validation avant chaque appel d'outil")
+    ag.add_argument("--max-iterations", type=int, default=None, help="défaut : 8 (lecture), 12 (édition)")
+    ag.add_argument("--temperature", type=float, default=0.0)
+    ag.add_argument("--seed", type=int, default=1)
+    ch2 = sub.add_parser("changes", help="historique et annulation des écritures de l'agent")
+    csub = ch2.add_subparsers(dest="changes_cmd", required=True)
+    cl = csub.add_parser("list", help="liste les sessions et changements d'un workspace")
+    cl.add_argument("--workspace", required=True)
+    cu = csub.add_parser("undo", help="annule des changements (vérifie d'abord l'absence de conflit)")
+    cu.add_argument("--workspace", required=True)
+    g = cu.add_mutually_exclusive_group(required=True)
+    g.add_argument("--last", action="store_true", help="dernier changement actif")
+    g.add_argument("--session", help="tous les changements actifs d'une session")
+    g.add_argument("--change", action="append", help="identifiant de changement (répétable)")
+    cu.add_argument("--force", action="store_true", help="écrase même si le fichier a été modifié depuis")
+    cu.add_argument("--yes", action="store_true", help="ne pas demander de confirmation")
+    ag.add_argument("--allow-sensitive", action="store_true", help="autorise la lecture des fichiers sensibles (.env, clés) — déconseillé")
     ch = sub.add_parser("chat", parents=[common], help="chat interactif ou one-shot")
     ch.add_argument("prompt", nargs="?", help="message unique (« - » = stdin) ; sans argument : mode interactif")
     ch.add_argument("--no-stream", action="store_true")
@@ -272,7 +490,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles}[args.cmd]
+    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix}[args.cmd]
     try:
         return handler(args)
     except LMStudioError as e:

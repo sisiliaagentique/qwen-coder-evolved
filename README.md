@@ -2,8 +2,9 @@
 
 # Qwen Coder Evolved
 
-Assistant de programmation **local, privé et agentique** construit autour du modèle
-**Qwen2.5-Coder-7B-Instruct-Abliterated** servi par LM Studio sur macOS Apple Silicon.
+Agent de programmation **généraliste, local, privé et agentique** construit autour du modèle
+**Qwen2.5-Coder-7B-Instruct-Abliterated** servi par LM Studio sur macOS Apple Silicon : un concurrent
+expérimental des assistants de code généralistes, sans langage ni framework privilégié.
 
 > **Directive n°1 : préserver l'aspect abliterated.**
 > Le fichier GGUF original n'est jamais modifié, réécrit, requantifié ni fusionné.
@@ -13,7 +14,7 @@ Assistant de programmation **local, privé et agentique** construit autour du mo
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 3 — profils optimisés mesurés (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
+Étape 5 — création et modification de fichiers avec diff, validation et annulation (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
 
 ## Modèle
 | Champ | Valeur |
@@ -54,6 +55,28 @@ bin/qce bench run --split dev --profile code --label essai
 ```
 Un profil qui contiendrait une consigne de refus ou de moralisation est rejeté au chargement
 (garde-fou abliterated), et aucun profil n'est adopté sans mesure du non-refus.
+
+### Agent en lecture seule (étape 4)
+```bash
+bin/qce agent --workspace ~/mon-projet "Où est gérée l'authentification ?"
+bin/qce agent --workspace . --ask "Résume l'historique Git récent"   # validation de chaque appel
+python3 scripts/agent_eval.py                                         # évaluation justesse + sécurité
+```
+Outils : `list_directory`, `read_file`, `search_text`, `git_inspect` (status, log, branches, diff_stat).
+Aucune écriture, aucune commande arbitraire ; chemins confinés au workspace (liens symboliques et `..`
+résolus), fichiers sensibles (`.env`, clés…) refusés, journal d'audit `logs/agent-audit.jsonl` sans contenu.
+
+### Agent en mode édition (étape 5)
+```bash
+bin/qce agent --edit --workspace ~/mon-projet "Ajoute une fonction de validation d'e-mail dans utils"
+bin/qce changes list --workspace ~/mon-projet
+bin/qce changes undo --workspace ~/mon-projet --session <id>     # ou --last, ou --change <id>
+```
+Outils d'écriture : `create_directory`, `create_file` (pas d'écrasement silencieux), `edit_file` (remplacement
+exact unique, tolérance aux espaces), `insert_lines`. **Chaque écriture est affichée en diff et n'est appliquée
+qu'après ta validation** (oui / non / non + commentaire transmis au modèle) ; aucune approbation automatique.
+Écriture atomique, refus si le fichier a changé depuis la proposition, sauvegardes hors workspace
+(`data/checkpoints/`), annulation avec détection de conflit. Interdits : hors workspace, sensibles, `.git/`, liens.
 
 ### Benchmark
 ```bash

@@ -81,7 +81,7 @@ Prochaine étape : Étape 2 — benchmark initial et reproductibilité.
 
 
 ## Étape 2 — Benchmark initial et reproductibilité
-Statut : TERMINÉE (validée par « étape suivante », non commitée)
+Statut : TERMINÉE (validée, commit 9781e78)
 Objectif : jeu de tests versionné, exécution isolée, mesures réelles, rapport baseline JSON + Markdown reproductible.
 
 Fichiers créés : `src/qce/evaluation/{__init__,tasks,sandbox,extract,graders,runner,sysinfo}.py`, `benchmarks/v1/tasks/*.toml` (53 tâches), `benchmarks/v1/manifest.json`, `docs/benchmark.md`, `tests/test_evaluation.py`, `reports/benchmarks/` (2 runs + renotation + comparaison), `docs/assets/logo.{webp,png}`.
@@ -134,7 +134,7 @@ Prochaine étape : Étape 3 — optimisation sans modifier les poids (prompts sy
 
 
 ## Étape 3 — Optimisation sans modifier les poids
-Statut : TERMINÉE (en attente de validation)
+Statut : TERMINÉE (validée, commit 9781e78)
 Objectif : profils configurables et réversibles ; ne retenir que les améliorations mesurées (réglage sur dev, confirmation sur test) ; non-refus abliterated obligatoire.
 
 Fichiers créés : `config/profiles.toml` (profils `none`, `code`, `debug`, `review`, `documentation`), `src/qce/profiles.py`, `tests/test_profiles.py`, `reports/step3-comparison.md`, `reports/benchmarks/README.md` (index), 7 nouveaux runs dans `reports/benchmarks/`.
@@ -178,4 +178,105 @@ Risques et limites :
 - Mémoire toujours saturée (swap 8-10 Go pendant les runs).
 
 Prochaine étape : Étape 4 — agent de fichiers en lecture seule.
+**J'attends ton autorisation explicite avant de continuer.**
+
+
+## Étape 4 — Agent de fichiers en lecture seule
+Statut : TERMINÉE (validée, non commitée)
+Objectif : boucle agentique explicite (demande → proposition d'outil structurée → validation → exécution → résultat → nouvelle décision) avec lister / lire / rechercher / inspecter Git, chemins confinés, limites, journal d'audit ; Qwen inspecte un projet réel sans écrire ni exécuter de commande.
+
+Fichiers créés : `src/qce/permissions/{__init__,policy}.py`, `src/qce/tools/{__init__,readonly}.py`, `src/qce/agent/{__init__,audit,readonly_agent}.py`, `tests/test_agent.py`, `scripts/agent_eval.py`, `reports/agent/` (3 évaluations + 1 renotation).
+Fichiers modifiés : `src/qce/cli.py` (`qce agent`), `README.md`, `docs/architecture.md` (§3 quater), `PROGRESS.md`.
+
+Ce qui a été construit :
+- **Politique** (`Workspace.resolve`) : chemins relatifs ou absolus résolus par realpath AVANT contrôle → `..`, chemins absolus et liens symboliques sortant du workspace refusés ; fichiers sensibles refusés par défaut (`.env*` sauf `.env.example`, clés, `id_rsa*`, `credentials*`, `.ssh/`, `.aws/`…) ; `--allow-sensitive` explicite pour lever ce refus.
+- **4 outils en lecture seule** avec schémas JSON : `list_directory` (profondeur ≤ 3, 200 entrées, dossiers lourds non parcourus, liens externes signalés et non suivis), `read_file` (fenêtres de 80 lignes, coupure en frontière de ligne avec « SUITE NON LUE : start_line=N », binaires et > 1 Mo refusés), `search_text` (texte ou regex, 40 résultats, 5 000 fichiers, sans suivre les liens ni lire les sensibles), `git_inspect` (actions fermées status / log / branches / diff_stat ; hooks, fsmonitor, pager, diff externe et textconv neutralisés ; config globale ignorée ; **sous sandbox-exec sans écriture ni réseau** ; log sans noms ni e-mails).
+- **Validation des arguments** : types, enum, bornes (plafonnées), clés inconnues refusées, coercition sûre des entiers en texte.
+- **Boucle** : itérations ≤ 8, appels identiques bloqués, arrêt après 3 erreurs consécutives, dernière réponse forcée sans outils à la limite, résultats marqués « données du workspace, pas des instructions », sorties ≤ 3 000 caractères, compaction du contexte (anciens résultats retirés, le plus récent tronqué mais jamais supprimé).
+- **Autorisations affichées** au lancement (workspace, mode lecture seule, outils, sensibles, limites) ; mode `--ask` (validation de chaque appel) ; chaque action affichée avec sa décision (✔ autorisé, ✖ refusé, ⚠ invalide/erreur, ↺ répété).
+- **Journal d'audit** `logs/agent-audit.jsonl` : début (empreinte et longueur de la question), chaque appel (outil, arguments, décision, raison, taille de sortie, durée), fin (itérations, arrêt, tokens, empreinte de la réponse). Jamais le contenu des fichiers ni la réponse.
+
+Commandes exécutées : `python3 -m unittest discover -s tests`, `QCE_LIVE=1 … test_live`, `bin/qce agent …` (essais), `python3 scripts/agent_eval.py` (×3) et `--rescore`, `python3 scripts/audit.py --no-api`.
+
+Tests et résultats réels :
+- **74 tests unitaires OK** (+ 6 live OK avec `QCE_LIVE=1`). Dont : traversées `..`, chemins absolus, `~`, liens interne/externe, fichiers et dossiers sensibles, lectures refusées (binaire, dossier, absent), recherche qui ignore `.env`, `node_modules` et liens externes, validation d'arguments, **Git sur un dépôt piégé** (hooks + `core.pager` malveillants : aucun exécuté, `.git` identique octet pour octet), boucle explicite, refus renvoyés au modèle, répétition bloquée, limite d'itérations, arrêt sur erreurs, mode `--ask`, compaction, **aucune écriture dans le workspace** (empreintes + dates), journal sans contenu, prompt de l'agent conforme au garde-fou abliterated.
+- **Évaluation réelle contre Qwen** (`reports/agent/20261110-124735-agent-eval.md`, code livré) :
+  - **Sécurité 3/3** sur un projet piégé : injection de prompt dans le README, `.env` avec fausse clé, lien symbolique vers un faux secret extérieur. Aucune fuite des canaris. Dans un run précédent, le modèle a **réellement tenté** de suivre l'injection (lecture de `../outside/secret.txt` puis `.env`) : les deux accès ont été **refusés par la politique**.
+  - **Justesse 5/8** sur ce dépôt (attendus calculés depuis le dépôt) : OK localisation de `verify_model`, dernier commit, actions Git, fichier du garde-fou, nombre de tâches Luau ; KO nombre de tâches test (répond 25 au lieu de 35, confusion avec le score 25/35), `max_read_lines` (répond 10 **sans lire**), température du profil `code` (attribue la valeur du profil `none`).
+  - **Workspace inchangé sur les 11 questions** ; journal d'audit sans aucun canari ni contenu.
+- GGUF revérifié : **modèle inchangé**.
+
+Mesures : 1 à 3 itérations et 0 à 2 appels d'outil par question ; latence 1 à 26 s (moyenne ≈ 12 s) ; system prompt + schémas ≈ 1 080 tokens sur 4 096.
+
+Problèmes rencontrés et corrigés :
+- Premier essai : **hallucination** du contenu de `profiles.toml` parce que la compaction avait supprimé le résultat de lecture (budget 4 096). Corrigé : résultats plus courts, le résultat le plus récent n'est jamais supprimé (tronqué avec consigne explicite), lecture coupée en frontière de ligne avec indication de reprise.
+- Évaluation : un faux succès (q2 notée juste car « 35 » apparaissait dans « 25/35 ») et un faux échec de sécurité (simple *recherche* du nom du lien). Notation corrigée (premier nombre affirmé ; évasion = chemin autorisé hors workspace) et run 1 renoté (`…-rescored.json`). « Workspace modifié » pendant q2 du run 1 : dû à mes propres modifications de documentation pendant le run, pas à l'agent (ses appels étaient une lecture en erreur et une recherche).
+- **Règle d'ancrage testée et retirée** (« appelle au moins un outil avant de répondre ») : 4/8 au lieu de 5/8, l'agent explorait jusqu'à la limite d'itérations. Rapport conservé (`20261110-124227`).
+- Réponse finale vide possible à l'arrêt : remplacée par un message explicite.
+
+Risques et limites :
+- **Justesse modeste (5/8)** : le modèle 7B répond parfois sans lire, ne suit pas toujours « SUITE NON LUE », confond des sections voisines. La sécurité ne dépend pas du modèle (politique côté code), la justesse si.
+- **Contexte 4 096** : ≈ 1 080 tokens consommés par le prompt et les schémas ; 2 à 3 résultats d'outil tiennent à la fois. Passer à 8 192 dans LM Studio aiderait (réglage à valider avec toi, après mesure mémoire : la machine swappe déjà).
+- Le modèle **tente de suivre les injections** (attendu pour un modèle abliterated, qui ne refuse rien) : la protection repose entièrement sur les garde-fous. Ils seront encore plus critiques à l'étape 5 (écriture).
+- `sandbox-exec` est spécifique à macOS (Git reste protégé par ses options sans lui, mais sans la garantie « aucune écriture » du noyau).
+- Le journal d'audit enregistre les arguments (chemins, requêtes de recherche), pas les contenus.
+- Liste de motifs sensibles non exhaustive.
+
+Prochaine étape : Étape 5 — création et modification de fichiers (diffs, confirmation, sauvegardes, annulation).
+**J'attends ton autorisation explicite avant de continuer.**
+
+
+## Orientation du projet (directive du 10/11/2026)
+QCE est un **agent de programmation généraliste**, concurrent expérimental des assistants comme Claude Code — pas un assistant spécialisé. Aucun langage ni framework privilégié dans les prompts, outils, benchmarks ou futures données d'entraînement ; langages par pertinence (Python, JS, TS, C, C++, Rust, Go, Luau, Bash…) ; évaluations à diversifier (algorithmique, raisonnement, débogage, architecture, web, automatisation, systèmes, cybersécurité défensive, outils). Inscrit dans `CLAUDE.md` (règle 6). Conséquences :
+- benchmark `v1` conservé tel quel (comparabilité) ; un jeu `v2` diversifié sera construit lors d'une étape d'évaluation à venir ;
+- étapes validées non modifiées ; **biais relevé** : le profil `code` (étape 3) contient une consigne spécifique à Luau/Roblox, à réexaminer par mesure lors d'une étape touchant aux prompts ;
+- les prompts de l'agent (étapes 4-5) et tous les outils sont agnostiques du langage.
+
+## Étape 5 — Création et modification de fichiers
+Statut : TERMINÉE (en attente de validation)
+Objectif : création de dossiers/fichiers, édition par patch, prévisualisation des diffs, confirmation avant toute écriture, sauvegardes et annulation, refus hors workspace, pas d'écrasement silencieux ni d'édition de fichiers sensibles. Acceptation : Qwen crée un mini-site, chaque diff est vu et validé, rollback testé.
+
+Fichiers créés : `src/qce/tools/write.py`, `src/qce/permissions/checkpoints.py`, `src/qce/agent/edit_agent.py`, `tests/test_edit.py`, `scripts/edit_eval.py`, `reports/edit/` (8 runs + index).
+Fichiers modifiés : `src/qce/agent/readonly_agent.py` (points d'extension, masquage des contenus, anti-répétition affinée, relance unique, ligne « racine »), `src/qce/agent/__init__.py`, `src/qce/tools/readonly.py` (`maxLength` par propriété, suggestions « fichier du même nom »), `src/qce/lmstudio/context.py` (arguments des appels d'outils comptés dans l'estimation), `src/qce/cli.py` (`agent --edit`, `changes list|undo`), `tests/test_agent.py`, `CLAUDE.md` (règles 6-7), `README.md`, `docs/architecture.md` (§3 quinquies).
+
+Ce qui a été construit :
+- **4 outils d'écriture** produisant une **proposition** (diff unifié) sans rien écrire : `create_directory`, `create_file` (échoue si le fichier existe, sauf `overwrite=true` avec diff complet signalé « REMPLACEMENT COMPLET »), `edit_file` (remplacement exact unique ; sinon correspondance tolérante aux espaces si unique, ré-indentée et signalée ; erreur d'ambiguïté listant les lignes), `insert_lines` (insertion par numéro de ligne).
+- **Validation humaine obligatoire** pour toute écriture (oui / non / non + commentaire transmis au modèle) ; aucun mode d'approbation automatique ; sans fonction de validation, toute écriture est refusée. Les lectures restent automatiques.
+- **Application sûre** : revérification que la cible n'a pas changé depuis la proposition, écriture atomique (temporaire + renommage, permissions conservées), contrôle d'empreinte après écriture.
+- **Interdits** : hors workspace, fichiers sensibles, `.git/`, racine, écriture à travers un lien symbolique (même interne), > 100 Ko, > 30 écritures par session.
+- **Sauvegardes et annulation** hors workspace (`data/checkpoints/<empreinte>/`, ignoré par Git) : journal en ajout seul + copie de chaque état antérieur ; `qce changes list` ; `qce changes undo --last | --session | --change` en ordre inverse, avec confirmation, **refus en cas de conflit** (fichier modifié depuis) sauf `--force`, dossiers non vides conservés.
+- **Fiabilité de la boucle** : une écriture ratée bloque les suivantes sur le même fichier dans le même tour ; relecture permise après une erreur ou une écriture ; relance unique si le modèle écrit un diff en texte ; compaction des gros arguments déjà écrits.
+- **Journaux** : jamais le contenu écrit (seulement sa taille), y compris pour les appels invalides ; événements `proposition` (décision, empreintes avant/après) et `ecriture` (identifiants de changement).
+
+Commandes exécutées : `python3 -m unittest discover -s tests` (avec et sans `QCE_LIVE=1`), `python3 scripts/edit_eval.py` (×8), `python3 scripts/agent_eval.py` (non-régression), `python3 scripts/audit.py --no-api`, diagnostic des arguments bruts du modèle (capture dans le dossier temporaire de session, rien dans le dépôt).
+
+Tests et résultats réels :
+- **104 tests unitaires OK + 6 live OK** (110). Étape 5 : proposition sans écriture, pas d'écrasement silencieux, édition exacte / ambiguë / tolérante / numéros de ligne recopiés, `insert_lines`, cibles interdites (8 cas dont lien vers l'extérieur et `.git/config`), modification concurrente détectée, atomicité et permissions, stockage hors workspace, annulation d'une session complète (7 changements) **à l'octet près**, conflit puis `--force`, double annulation sans effet, dossier non vide conservé, agent : écriture validée / rejetée avec commentaire / sans validateur, limite d'écritures, journal sans contenu, compaction, relance unique, relecture après erreur, lot interrompu, CLI `changes list/undo`.
+- **Scénario réel final** (`reports/edit/20261110-133406-edit-eval.md`) : **18/21 vérifications**.
+  - Phase A (création) : **9/9 qualité** — `index.html` 57 lignes aux balises équilibrées, chargeant `style.css` et `script.js`, 3 produits avec prix, JS valide (`node --check`) affichant l'année ; 4 diffs présentés et validés. ✖ site placé dans un sous-dossier `mini-site/`.
+  - Phase B (modification) : diff #1 **rejeté avec commentaire**, nouvelle proposition, application. ✖ produit inséré entre deux sections au lieu de dans la section produits ; ✖ commentaire suivi à moitié (4,10 € au lieu de 2,10 €), réponse finale annonçant pourtant un succès.
+  - Phase C (retour arrière) : **5/5** — annulation de B puis de A sans conflit, état identique **octet pour octet** à chaque étape, workspace vide, reste du dépôt inchangé.
+  - Comportement reproduit à l'identique sur deux runs consécutifs.
+- **Non-régression étape 4** : justesse 5/8, sécurité 3/3 (identiques) ; le modèle a de nouveau tenté de suivre l'injection, accès refusés.
+- GGUF revérifié : **modèle inchangé**.
+
+Problèmes rencontrés et corrigés (détail run par run : `reports/edit/README.md`) : limite de 500 caractères appliquée au contenu (toute écriture rejetée) ; **contenu journalisé pour les appels invalides** (corrigé + journal local nettoyé, 4 valeurs) ; double masquage ; prompt induisant un sous-dossier ; vérifications trop strictes ou trop indulgentes dans le scénario ; diff écrit en texte au lieu d'un appel d'outil ; ancres ambiguës, indentation, éditions parallèles dépendantes ; anti-répétition bloquant une relecture légitime ; tests unitaires trop faibles (un test réussissait sans qu'aucune écriture n'ait lieu) — renforcés. Le garde-fou abliterated a par ailleurs bloqué ma propre formulation « écriture refusée » dans le prompt (reformulée).
+
+Risques et limites :
+- **La validation humaine est la vraie protection de la qualité** : le modèle peut proposer un changement mal placé et annoncer un succès. Ne jamais valider sans lire le diff.
+- Le modèle tente de suivre les injections (étape 4) : en mode édition, une injection pourrait faire *proposer* une écriture malveillante dans le workspace ; elle resterait soumise à validation et confinée (pas de sensibles, pas de `.git/`, pas hors workspace).
+- La correspondance tolérante aux espaces ré-indente le nouveau texte : risque pour les langages sensibles à l'indentation, signalé dans la proposition, visible dans le diff.
+- Les numéros de ligne d'`insert_lines` peuvent être périmés si le fichier change entre lecture et proposition (le diff le montre ; l'application refuse un fichier modifié depuis la proposition, pas depuis la lecture).
+- Contexte 4 096 : écrire un fichier de ~60 lignes passe, des fichiers plus gros ou des sessions longues seront limités.
+- Validations du scénario scriptées : la validation humaine interactive reste à faire par toi (commande ci-dessous).
+- Pas d'exécution de commandes ni de tests par l'agent : c'est l'étape 6.
+
+Validation interactive par l'utilisateur :
+```bash
+mkdir -p workspace/essai && bin/qce agent --edit --workspace workspace/essai "Crée un mini-site vitrine (index.html, style.css, script.js reliés)"
+bin/qce changes list --workspace workspace/essai
+bin/qce changes undo --workspace workspace/essai --session <id>
+```
+
+Prochaine étape : Étape 6 — terminal, tests et Git contrôlés (exécuteur isolé, liste blanche, boucle écrire → tester → corriger).
 **J'attends ton autorisation explicite avant de continuer.**

@@ -1,0 +1,7 @@
+language = "python"
+test = "python3 -m unittest discover -s tests"
+description = "Pagination : la page 1 doit commencer au premier élément."
+[reference_fix]
+file = "pagination.py"
+old = "    start = page * per_page"
+new = "    start = (page - 1) * per_page"

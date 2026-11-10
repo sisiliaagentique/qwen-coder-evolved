@@ -1,0 +1,19 @@
+language = "c"
+test = "make test"
+description = "Comptage de mots : les blancs consécutifs ne séparent pas plusieurs mots."
+[reference_fix]
+file = "words.c"
+old = """    for (const char *p = s; *p; p++) {
+        if (isspace((unsigned char)*p)) count++;
+    }
+    return count + 1;"""
+new = """    int in_word = 0;
+    for (const char *p = s; *p; p++) {
+        if (isspace((unsigned char)*p)) {
+            in_word = 0;
+        } else if (!in_word) {
+            in_word = 1;
+            count++;
+        }
+    }
+    return count;"""
