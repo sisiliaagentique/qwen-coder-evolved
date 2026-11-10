@@ -286,7 +286,7 @@ export function Benchmarks() {
           <Database size={14} /> Évaluations du modèle
         </span>
         <h2>Benchmarks</h2>
-        <p>Résultats des rapports QCE fournis avec cette version.</p>
+        <p>Résultats des évaluations fournies avec cette version.</p>
         {problem && <p role="alert">{problem}</p>}
         {!runs && !problem && <p role="status">Chargement des rapports…</p>}
         {runs?.length === 0 && <p>Aucun rapport de benchmark disponible.</p>}

@@ -52,7 +52,9 @@ test("nouvelle conversation, envoi clavier, réponse et copie de code", async ({
   await expect(
     page.getByRole("heading", { name: "Une nouvelle conversation" }),
   ).toBeVisible();
-  const input = page.getByRole("textbox", { name: "Message à QCE" });
+  const input = page.getByRole("textbox", {
+    name: "Message à Qwen Coder Evolved",
+  });
   await input.fill("Présente ce projet");
   await input.press("Shift+Enter");
   await input.press("a");
@@ -79,13 +81,15 @@ test("annulation de la démo et scénario modèle indisponible", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "bac-a-sable" }).click();
-  const input = page.getByRole("textbox", { name: "Message à QCE" });
+  const input = page.getByRole("textbox", {
+    name: "Message à Qwen Coder Evolved",
+  });
   await input.fill("Inspection de la démo");
   await input.press("Enter");
   await page.getByRole("button", { name: "Arrêter la simulation" }).click();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(
-    page.getByRole("article", { name: "Message de QCE" }),
+    page.getByRole("article", { name: "Message de Qwen Coder Evolved" }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
   await page.getByLabel("Scénario de démo").selectOption("unavailable");
@@ -96,7 +100,7 @@ test("annulation de la démo et scénario modèle indisponible", async ({
     "Modèle indisponible dans ce scénario",
   );
   await expect(
-    page.getByRole("article", { name: "Message de QCE" }),
+    page.getByRole("article", { name: "Message de Qwen Coder Evolved" }),
   ).toHaveCount(0);
 });
 
@@ -128,7 +132,7 @@ test("navigation et contexte accessibles dans une petite fenêtre", async ({
   await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
   await expect(contextToggle).toBeFocused();
   await expect(
-    page.getByRole("textbox", { name: "Message à QCE" }),
+    page.getByRole("textbox", { name: "Message à Qwen Coder Evolved" }),
   ).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     640,

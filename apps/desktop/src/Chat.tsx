@@ -1,6 +1,6 @@
 import { ArrowUp, LockKeyhole, MessageSquare, Square } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import logo from "../../../docs/assets/logo.png";
+import { logo, productName } from "./branding";
 import { SafeMarkdown } from "./SafeMarkdown";
 import type { Message } from "./types";
 
@@ -106,19 +106,19 @@ export function Chat({
                 key={message.id}
                 className={`message message-${message.role}`}
                 aria-label={
-                  message.role === "user" ? "Message de toi" : "Message de QCE"
+                  message.role === "user"
+                    ? "Message de toi"
+                    : `Message de ${productName}`
                 }
               >
                 {message.role === "assistant" && (
-                  <span className="agent-avatar">
-                    <img src={logo} alt="" />
-                  </span>
+                  <img className="agent-avatar" src={logo} alt="" />
                 )}
                 <div className="message-body">
                   {message.role === "assistant" ? (
                     <>
                       <div className="message-byline">
-                        <strong>QCE</strong>
+                        <strong>{productName}</strong>
                         <span>Agent de code</span>
                       </div>
                       <SafeMarkdown text={message.text} />
@@ -138,12 +138,10 @@ export function Chat({
               className="message message-assistant"
               aria-label="Réponse en cours"
             >
-              <span className="agent-avatar">
-                <img src={logo} alt="" />
-              </span>
+              <img className="agent-avatar" src={logo} alt="" />
               <div className="message-body">
                 <div className="message-byline">
-                  <strong>QCE</strong>
+                  <strong>{productName}</strong>
                   <span>Réponse en cours</span>
                 </div>
                 <p className="stream-text">{partial}</p>
@@ -170,8 +168,8 @@ export function Chat({
         <form className="composer" onSubmit={submit}>
           <textarea
             ref={input}
-            aria-label="Message à QCE"
-            placeholder="Écris un message à QCE…"
+            aria-label={`Message à ${productName}`}
+            placeholder={`Écris un message à ${productName}…`}
             rows={2}
             value={draft}
             maxLength={12000}

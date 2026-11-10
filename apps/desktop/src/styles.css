@@ -125,34 +125,19 @@ ol {
 }
 .brand-mark,
 .agent-avatar {
-  display: grid;
-  place-items: center;
-  border: 1px solid #493039;
-  background: #251b23;
-  border-radius: 9px;
+  display: block;
+  object-fit: contain;
   flex-shrink: 0;
 }
 .brand-mark {
-  width: 37px;
-  height: 37px;
-}
-.brand-mark img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
+  width: 44px;
+  height: 44px;
 }
 .brand strong {
-  display: block;
   font-size: 15px;
   font-weight: 730;
-  letter-spacing: 0.055em;
+  letter-spacing: -0.015em;
   line-height: 1.15;
-}
-.brand div > span {
-  color: var(--muted);
-  font-size: 11px;
-  display: block;
-  margin-top: 4px;
 }
 .brand .mobile-close {
   margin-left: auto;
@@ -534,13 +519,8 @@ ol {
   color: #eee6ea;
 }
 .agent-avatar {
-  width: 32px;
-  height: 32px;
-}
-.agent-avatar img {
-  width: 31px;
-  height: 31px;
-  object-fit: contain;
+  width: 36px;
+  height: 36px;
 }
 .message-assistant .message-body {
   flex: 1;
@@ -548,15 +528,15 @@ ol {
 }
 .message-byline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 3px 8px;
   line-height: 1.2;
   margin-bottom: 10px;
 }
 .message-byline strong {
   color: var(--text);
   font-size: 13px;
-  letter-spacing: 0.045em;
 }
 .message-byline span {
   color: var(--muted);

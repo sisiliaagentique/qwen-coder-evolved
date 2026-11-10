@@ -21,7 +21,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import logo from "../../../docs/assets/logo.png";
+import { logo, productName } from "./branding";
 import { Chat } from "./Chat";
 import { demo } from "./demo";
 import { engine, errorText, isNative, type ModelStatus } from "./engine";
@@ -310,13 +310,8 @@ export default function App() {
           inert={contextOverlay}
         >
           <div className="brand">
-            <span className="brand-mark">
-              <img src={logo} alt="" />
-            </span>
-            <div>
-              <strong>QCE</strong>
-              <span>Qwen Coder Evolved</span>
-            </div>
+            <img className="brand-mark" src={logo} alt="" />
+            <strong>{productName}</strong>
             <button
               className="icon-button mobile-close"
               type="button"
