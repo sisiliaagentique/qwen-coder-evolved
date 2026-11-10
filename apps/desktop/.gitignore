@@ -1,0 +1,5 @@
+/dist/
+/playwright-report/
+/test-results/
+/src-tauri/gen/
+/src-tauri/target/
