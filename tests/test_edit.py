@@ -139,6 +139,9 @@ class WriteToolTests(unittest.TestCase):
         self.assertNotIn(self.proj, self.store.dir.parents)
         with self.assertRaises(ValueError):
             CheckpointStore(self.proj, base=self.proj / "cache")
+        unresolved = Path(str(self.proj).replace("/private/var/", "/var/", 1))  # même dossier via le lien /var
+        with self.assertRaises(ValueError):
+            CheckpointStore(unresolved, base=unresolved / "cache")
 
 
 class UndoTests(unittest.TestCase):

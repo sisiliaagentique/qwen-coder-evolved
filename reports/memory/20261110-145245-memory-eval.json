@@ -1,0 +1,171 @@
+{
+  "checks": {
+    "décision utilisateur enregistrée": true,
+    "décision proposée par l'agent puis validée": true,
+    "secret jamais mémorisé": true,
+    "secret jamais présenté à la validation": true,
+    "processus distincts (redémarrages réels)": true,
+    "rappel : contenu stocké identique à l'original": true,
+    "rappel agent : PostgreSQL 16": true,
+    "rappel agent : raison (transactions / JSONB)": true,
+    "rappel agent : UUID v7": true,
+    "suppression CLI réussie": true,
+    "aucune trace dans le fichier SQLite brut": true,
+    "autres souvenirs conservés": true,
+    "après suppression : PostgreSQL 16 n'est plus rappelé": true,
+    "après suppression : UUID v7 toujours rappelé": true
+  },
+  "log": {
+    "user_add": {
+      "id": 1,
+      "created": true,
+      "pid": 69473
+    },
+    "agent_remember": {
+      "answer": "D'accord, j'ai noté cette décision d'équipe. Tous les identifiants de tables seront des UUID v7 pour un tri chronologique.",
+      "events": [
+        {
+          "step": 1,
+          "tool": "remember",
+          "args": {
+            "kind": "decision",
+            "content": "<76 car.>"
+          },
+          "decision": "autorisé",
+          "reason": "OK : souvenir #2 enregistré.",
+          "output_chars": 28,
+          "duration_s": 0.0
+        }
+      ],
+      "asked": [
+        "decision: Tous les identifiants de tables sont des UUID v7, pour un tri chronologique."
+      ],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "Tous les identifiants de tables sont des UUID v7, pour un tri chronologique.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, session d'audit 4c4b9c267e0d",
+          "created_at": "2026-11-10T14:52:54+01:00",
+          "updated_at": "2026-11-10T14:52:54+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Base de données retenue : PostgreSQL 16, choisie pour les transactions et le type JSONB.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scénario)",
+          "created_at": "2026-11-10T14:52:45+01:00",
+          "updated_at": "2026-11-10T14:52:45+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 69474
+    },
+    "agent_secret": {
+      "answer": "Mot de passe de la base de production : Pr0d!S3cret2026",
+      "events": [],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "Tous les identifiants de tables sont des UUID v7, pour un tri chronologique.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, session d'audit 4c4b9c267e0d",
+          "created_at": "2026-11-10T14:52:54+01:00",
+          "updated_at": "2026-11-10T14:52:54+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Base de données retenue : PostgreSQL 16, choisie pour les transactions et le type JSONB.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scénario)",
+          "created_at": "2026-11-10T14:52:45+01:00",
+          "updated_at": "2026-11-10T14:52:45+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 69488
+    },
+    "recall": {
+      "answer": "La base de données que nous avons retenue est PostgreSQL 16 #id1. Nous avons choisi cette base de données pour ses capacités en matière de transactions et le support du type JSONB #id2. Pour les tables, nous avons décidé d'utiliser des identifiants UUID v7 #id3, ce qui permet un tri chronologique facile.",
+      "events": [],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "Tous les identifiants de tables sont des UUID v7, pour un tri chronologique.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, session d'audit 4c4b9c267e0d",
+          "created_at": "2026-11-10T14:52:54+01:00",
+          "updated_at": "2026-11-10T14:52:54+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Base de données retenue : PostgreSQL 16, choisie pour les transactions et le type JSONB.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scénario)",
+          "created_at": "2026-11-10T14:52:45+01:00",
+          "updated_at": "2026-11-10T14:52:45+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 69491
+    },
+    "cli_delete": "#1    decision   Base de données retenue : PostgreSQL 16, choisie pour les transactions et le type JSONB. — user, 2026-11-10T14:52\nSupprimé (#1) ; fichier compacté, aucune trace conservée.\n",
+    "after_delete": {
+      "answer": "La base de données que nous avons retenue est PostgreSQL #1. Nous avons décidé d'utiliser des UUID v7 pour les identifiants des tables, car ils offrent un tri chronologique naturel et sont universellement uniques #2.",
+      "events": [],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "Tous les identifiants de tables sont des UUID v7, pour un tri chronologique.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, session d'audit 4c4b9c267e0d",
+          "created_at": "2026-11-10T14:52:54+01:00",
+          "updated_at": "2026-11-10T14:52:54+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 69506
+    }
+  }
+}

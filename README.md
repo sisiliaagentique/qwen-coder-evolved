@@ -14,7 +14,7 @@ expérimental des assistants de code généralistes, sans langage ni framework p
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 6 — terminal, tests et correction de bugs contrôlés (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
+Étape 7 — mémoire persistante par projet (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
 
 ## Modèle
 | Champ | Valeur |
@@ -86,6 +86,17 @@ bin/qce agent --edit --commands --workspace ~/mon-projet "Ajoute un test et fais
 Commandes exécutées **sans shell** dans un bac à sable (pas de réseau, écriture limitée au workspace, fichiers
 sensibles illisibles) ; installations, réseau, suppressions et Git destructif demandent ta validation ;
 `sudo`, installations système et publication sont refusés. Les tests sont protégés en mode correction.
+
+### Mémoire persistante (étape 7)
+```bash
+bin/qce memory add --workspace ~/mon-projet --kind decision "Base de données : PostgreSQL 16 (transactions, JSONB)"
+bin/qce memory list|search|show|edit|delete|clear|export|import|purge|log --workspace ~/mon-projet
+```
+Une base SQLite par projet (`data/memory/`, hors du projet, permissions 600). Types : preference, decision, task,
+summary, fact ; déduplication, expiration par type, provenance de chaque souvenir. **Les secrets sont refusés**
+(clés, jetons, mots de passe, cartes…). Effacement réel (`secure_delete` + compactage, vérifiable dans le fichier).
+`qce agent` injecte préférences et décisions dans le contexte et peut **proposer** un souvenir (`remember`), soumis
+à ta validation ; une citation de souvenir inexistant est signalée par un avertissement. `--no-memory` pour désactiver.
 
 ### Benchmark
 ```bash

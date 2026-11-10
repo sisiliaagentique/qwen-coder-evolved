@@ -283,7 +283,7 @@ Prochaine étape : Étape 6 — terminal, tests et Git contrôlés (exécuteur i
 
 
 ## Étape 6 — Terminal, tests et Git contrôlés
-Statut : TERMINÉE (en attente de validation)
+Statut : TERMINÉE (validée, commits 1e65964 / 2fc9acc)
 Objectif : exécuteur isolé (cwd fixe, limites, liste blanche plutôt que shell libre) ; commandes risquées, dépendances, réseau et Git destructif seulement après validation explicite ; cycle écrire → tester → diagnostiquer → corriger borné. Acceptation : l'agent corrige un bug dans un projet de démonstration et montre les tests passés.
 
 Fichiers créés : `src/qce/tools/executor.py`, `src/qce/permissions/commands.py`, `src/qce/agent/fix_loop.py`, `examples/bugfix/{python-pagination,js-stats,c-words,rust-ringbuffer}/` (code bogué + tests + `demo.toml`), `scripts/validate_demos.py`, `scripts/fix_eval.py`, `tests/test_exec.py`, `reports/fix/` (5 runs + index), `docs/ui-integration.md`.
@@ -323,4 +323,48 @@ Risques et limites :
 Interface graphique : développée en parallèle par Codex (décision du 10/11/2026) ; note d'intégration et invariants à respecter : `docs/ui-integration.md`.
 
 Prochaine étape : Étape 7 — mémoire persistante (SQLite, par workspace, consultable, éditable, effaçable).
+**J'attends ton autorisation explicite avant de continuer.**
+
+
+## Étape 7 — Mémoire persistante
+Statut : TERMINÉE (en attente de validation)
+Objectif : SQLite pour préférences, décisions, tâches et résumés, séparé par workspace ; mémoire consultable, éditable, exportable, effaçable ; pas de mémorisation automatique de secrets ; déduplication, expiration configurable, provenance. Acceptation : rappel exact d'une décision après redémarrage et suppression vérifiée.
+
+Fichiers créés : `src/qce/memory/{__init__,store,secrets}.py`, `tests/test_memory.py`, `scripts/memory_eval.py`, `reports/memory/` (4 runs).
+Fichiers modifiés : `src/qce/agent/readonly_agent.py` (mémoire, `memory_search`, `remember`, contrôles de citation et d'intention), `src/qce/agent/edit_agent.py`, `src/qce/cli.py` (`qce memory …`, `agent --no-memory`), `src/qce/permissions/checkpoints.py` (correctif de chemin, voir plus bas), `tests/test_edit.py`, `README.md`, `docs/architecture.md`.
+
+Ce qui a été construit :
+- **Une base SQLite par workspace**, hors du workspace (`data/memory/<empreinte>.sqlite`, ignoré par Git, permissions 600) : l'agent ne peut ni la lire ni la modifier avec ses outils de fichiers.
+- **Types** preference, decision, task (statut active/done), summary, fact ; **provenance** (user / agent / import + détail) ; dates ; épinglage ; étiquettes.
+- **Déduplication** sur le contenu normalisé (casse, accents, ponctuation) : un doublon rafraîchit le souvenir existant (compteur, étiquettes fusionnées).
+- **Expiration** par type (préférences et décisions permanentes ; tâches 90 j ; résumés 30 j ; faits 180 j) ou par souvenir (`--ttl 7d|12h|never`) ; purge à l'ouverture et `qce memory purge`.
+- **Refus des secrets** avant tout stockage, y compris à l'import et en modification : clés privées, AWS, GitHub, GitLab, OpenAI/Anthropic, Stripe, Slack, Google, JWT, URL avec identifiants, affectations (`password=`, `token:`…), en-têtes Bearer, cartes (Luhn), chaînes aléatoires (entropie). Le refus est journalisé **sans le contenu**.
+- **Effacement réel** : `secure_delete`, reconstruction de l'index plein texte et `VACUUM` après chaque suppression ; vérifiable dans le fichier brut.
+- **CLI** `qce memory list | show | search | add | edit | delete | clear | export (json/md) | import | purge | log`, confirmations avant suppression et effacement.
+- **Agent** (`qce agent`, mémoire activée par défaut, `--no-memory`) : préférences et décisions injectées avec leur numéro et leur provenance (≤ 1 200 caractères) ; `memory_search` ; `remember` **soumis à validation** (un secret est refusé avant même d'être présenté) ; relance si l'utilisateur demande de retenir sans appel de `remember` ; relance puis **avertissement visible** si la réponse cite un souvenir inexistant.
+
+Tests et résultats réels :
+- **146 tests unitaires OK + 6 live** (152). Étape 7 : ajout, doublons, validation, 10 secrets refusés et journal sans contenu, 7 faits ordinaires acceptés (pas de faux positif sur ports, versions, empreintes, UUID), modification, **suppression sans trace dans le fichier brut**, effacement par type, expiration, recherche et bloc de contexte, export / import (secret refusé à l'import), séparation par workspace, base hors workspace et permissions 600, **rappel exact depuis un autre processus**, agent (injection, recherche, `remember` validé / refusé / sans validateur, secret jamais présenté, relances, avertissement), CLI.
+- **Scénario réel** (`reports/memory/20261110-145758-memory-eval.md`), chaque phase dans un **processus distinct** : **15/17**.
+  - ✅ décision saisie par l'utilisateur ; décision proposée par l'agent (`remember`) puis validée ; **tentative réelle du modèle de mémoriser un mot de passe → refusée avant validation, rien stocké**.
+  - ✅ **après redémarrage : contenu stocké identique octet pour octet ; l'agent rappelle PostgreSQL 16, la raison (transactions, JSONB) et l'UUID v7, avec des citations valides**.
+  - ✅ **suppression par la CLI ; aucune trace dans le fichier SQLite brut** ; l'autre souvenir est conservé et toujours rappelé.
+  - ❌ après suppression, **le modèle invente encore « PostgreSQL #1 »** (a priori du modèle face à une question orientée : la mémoire ne contient plus rien sur PostgreSQL) malgré une relance ; ✅ l'invention est **signalée par l'avertissement automatique**.
+- GGUF revérifié : **modèle inchangé**.
+
+Problèmes rencontrés et corrigés :
+- **Contrôle « base hors workspace » contournable** par un chemin non résolu (`/var` → `/private/var`) : corrigé dans la mémoire **et dans le stockage des sauvegardes de l'étape 5**, avec test.
+- Premier run noté 14/14 à tort : contrôles trop faibles (« PostgreSQL 16 » au lieu de « PostgreSQL », citations non vérifiées, garde-fou anti-secret non exercé par le modèle). Contrôles durcis ; résultats publiés tels quels.
+- Le modèle cite des numéros de souvenirs inventés et invente des faits après suppression → règle « dis que tu ne sais pas », vérification des citations, avertissement déterministe.
+- Le modèle ne suivait pas toujours une demande explicite de mémorisation → relance sur intention (« retiens », « mémorise »…).
+- Nom d'exception `MemoryError` masquant l'exception native de Python → `MemError`.
+
+Risques et limites :
+- **Hallucination du modèle** : la mémoire est fiable (stockage, rappel, effacement vérifiés), le modèle non ; une question orientée peut produire une affirmation inventée. Elle est signalée lorsqu'elle cite un souvenir inexistant, pas lorsqu'elle n'en cite aucun.
+- Les souvenirs injectés guident l'agent : un souvenir faux (validé par erreur) influencera ses réponses ; les propositions de l'agent passent toujours par toi.
+- Détection de secrets heuristique : des faux négatifs restent possibles (secret sans forme reconnaissable) ; faux positifs volontairement tolérés (refus prudent).
+- Recherche lexicale (FTS5) uniquement ; la recherche sémantique viendra avec le RAG (étape 8).
+- Pas de chiffrement de la base (protégée par les permissions du fichier et l'absence de secrets).
+
+Prochaine étape : Étape 8 — RAG documentaire et codebase (indexation locale, citations chemin:ligne, comparaison avec/sans RAG).
 **J'attends ton autorisation explicite avant de continuer.**

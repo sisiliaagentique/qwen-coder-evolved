@@ -74,6 +74,8 @@ class EditAgent(ReadOnlyAgent):
         max_commands: int = 20,
         require_change: bool = False,
         system_prompt: str | None = None,
+        memory: Any = None,
+        memory_approver: Any = None,
     ) -> None:
         self.custom_prompt = system_prompt
         self.require_change = require_change  # tâche qui exige une modification (mode correction)
@@ -91,10 +93,11 @@ class EditAgent(ReadOnlyAgent):
         self._failed_step = -1
         self._failed_paths: set[str] = set()
         super().__init__(client, workspace, approver=None, on_event=on_event, audit=audit, temperature=temperature,
-                         seed=seed, max_tokens=max_tokens, max_consecutive_errors=max_consecutive_errors)
+                         seed=seed, max_tokens=max_tokens, max_consecutive_errors=max_consecutive_errors,
+                         memory=memory, memory_approver=memory_approver)
 
     def _build_tools(self) -> dict[str, Tool]:
-        tools = {**make_tools(self.ws), **self.writer.tools()}
+        tools = {**make_tools(self.ws), **self.writer.tools(), **self._memory_tools()}
         if self.executor is not None:
             tools["run_command"] = Tool(
                 "run_command", "Exécute UNE commande (sans shell : ni pipe, ni redirection, ni &&) à la racine du projet "
@@ -119,7 +122,11 @@ class EditAgent(ReadOnlyAgent):
         return "edition-validation-obligatoire"
 
     def _final_check(self, content: str, result: Any) -> str | None:
-        """Relance unique : diff/code écrit en texte sans outil, ou tâche exigeant une correction non faite."""
+        """Relance unique : diff/code écrit en texte sans outil, tâche exigeant une correction non faite,
+        ou citation d'un souvenir inexistant."""
+        memory_nudge = self._memory_citation_check(content) or self._remember_intent_check(result)
+        if memory_nudge:
+            return memory_nudge
         wrote = any(e.tool in self.writer.tools() for e in result.events)
         if self.require_change and self.writes_applied == 0:
             return ("Aucune correction n'a été appliquée : rien n'a changé et le problème demeure. Lis le fichier source "

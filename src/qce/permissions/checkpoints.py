@@ -76,7 +76,7 @@ class CheckpointStore:
     def __init__(self, workspace_root: Path, base: Path = CHECKPOINTS_DIR, session: str | None = None) -> None:
         self.root = Path(os.path.realpath(workspace_root))
         key = hashlib.sha256(str(self.root).encode()).hexdigest()[:12]
-        self.dir = base / key
+        self.dir = Path(os.path.realpath(base)) / key  # chemins résolus : contrôle « hors workspace » fiable
         self.blobs = self.dir / "blobs"
         self.journal = self.dir / "journal.jsonl"
         self.blobs.mkdir(parents=True, exist_ok=True)

@@ -37,8 +37,10 @@ Méthode :
 """
 
 Approver = Callable[[str, dict[str, Any]], bool]
-CONTENT_KEYS = frozenset({"content", "old_text", "new_text", "text"})
+CONTENT_KEYS = frozenset({"content", "old_text", "new_text", "text"})  # masqués dans journaux et affichages
 MASKED_RE = re.compile(r"<\d+ car\.>")
+REMEMBER_INTENT_RE = re.compile(r"\b(?:retiens|retenir|m[ée]morise[rz]?|souviens[- ]toi|rappelle[- ]toi|note[rz]? (?:que|bien)|"
+                                r"remember|keep in mind)\b", re.IGNORECASE)
 
 
 def safe_args(args: Any) -> dict[str, Any]:
@@ -89,7 +91,11 @@ class ReadOnlyAgent:
         seed: int | None = 1,
         max_tokens: int = 512,
         max_consecutive_errors: int = 3,
+        memory: Any = None,
+        memory_approver: Callable[[str, str], tuple[bool, str]] | None = None,  # (type, contenu) -> (accord, commentaire)
     ) -> None:
+        self.memory = memory  # MemoryStore | None
+        self.memory_approver = memory_approver
         self.client = client
         self.ws = workspace
         self.tools: dict[str, Tool] = self._build_tools()
@@ -106,7 +112,65 @@ class ReadOnlyAgent:
     def _build_tools(self) -> dict[str, Tool]:
         tools = make_tools(self.ws)
         assert all(t.read_only for t in tools.values()), "agent lecture seule : outil non autorisé"
+        return {**tools, **self._memory_tools()}
+
+    def _memory_tools(self) -> dict[str, Tool]:
+        if self.memory is None:
+            return {}
+        store = self.memory
+
+        def memory_search(query: str) -> str:
+            hits = store.search(query, limit=8)
+            return "\n".join(f"#{m.id} [{m.kind}, {m.source}, {m.created_at[:10]}] {m.content}" for m in hits) \
+                or f"aucun souvenir pour {query!r}"
+
+        tools = {"memory_search": Tool(
+            "memory_search", "Cherche dans la mémoire persistante du projet (préférences, décisions, tâches, résumés).",
+            {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, memory_search)}
+        if self.memory_approver is not None:
+            tools["remember"] = Tool(
+                "remember", "Propose d'enregistrer un souvenir durable (décision prise, préférence exprimée, tâche) quand "
+                "l'utilisateur le demande ou qu'une décision importante est prise. Soumis à validation. Jamais de secret.",
+                {"type": "object", "properties": {
+                    "kind": {"type": "string", "enum": ["preference", "decision", "task", "summary", "fact"]},
+                    "content": {"type": "string", "maxLength": 2000, "description": "Phrase autonome, compréhensible plus tard"}},
+                 "required": ["kind", "content"]}, lambda **_: "", read_only=False)
         return tools
+
+    def _memory_prompt(self, question: str) -> str:
+        if self.memory is None:
+            return ""
+        block = self.memory.context_block(question)
+        head = ("\nMémoire du projet (souvenirs validés par l'utilisateur ; préférences et décisions s'appliquent sauf "
+                "demande contraire ; cite le numéro #id exact quand tu t'en sers). Si une information ne figure ni dans "
+                "cette mémoire ni dans les fichiers, dis que tu ne la connais pas : n'invente pas.\n")
+        tail = ("Si l'utilisateur te demande de retenir, mémoriser ou noter quelque chose pour plus tard, appelle "
+                "l'outil remember (il te sera demandé de le faire valider).\n") if self.memory_approver is not None else ""
+        return head + (block or "(vide)") + "\n" + tail
+
+    def _handle_remember(self, step: int, args: dict[str, Any]) -> tuple[ToolEvent, str]:
+        from ..memory import MemError
+
+        shown = safe_args(args)
+        if self.memory is None or self.memory_approver is None:
+            return ToolEvent(step, "remember", shown, "refusé", "mémoire indisponible"), "ERREUR : mémorisation impossible"
+        from ..memory.secrets import find_secrets
+
+        if find_secrets(args["content"]):
+            return (ToolEvent(step, "remember", shown, "refusé", "secret détecté"),
+                    "REFUSÉ : ce contenu ressemble à un secret ; les secrets ne sont jamais mémorisés.")
+        ok, comment = self.memory_approver(args["kind"], args["content"])
+        self._audit("proposition_memoire", step=step, kind=args["kind"], approved=ok, content_len=len(args["content"]))
+        if not ok:
+            return (ToolEvent(step, "remember", shown, "refusé", "refusé par l'utilisateur"),
+                    "REFUSÉ par l'utilisateur : rien n'a été mémorisé." + (f" Commentaire : {comment}" if comment else ""))
+        try:
+            m, created = self.memory.add(args["kind"], args["content"], source="agent",
+                                         provenance=f"agent, session d'audit {self.audit.session if self.audit else '-'}")
+        except MemError as e:
+            return ToolEvent(step, "remember", shown, "erreur", str(e)), f"ERREUR : {e}"
+        msg = f"OK : souvenir #{m.id} {'enregistré' if created else 'déjà connu (rafraîchi)'}."
+        return ToolEvent(step, "remember", shown, "autorisé", msg, output_chars=len(msg)), msg
 
     def _system_prompt(self) -> str:
         return SYSTEM_PROMPT
@@ -116,7 +180,44 @@ class ReadOnlyAgent:
 
     def _final_check(self, content: str, result: "AgentResult") -> str | None:
         """Contrôle avant d'accepter une réponse finale ; renvoie une relance (une seule fois) ou None."""
-        return None
+        return self._memory_citation_check(content) or self._remember_intent_check(result)
+
+    def _unsupported_warning(self, content: str) -> str:
+        """Avertissement déterministe ajouté à la réponse si elle cite encore des souvenirs inexistants."""
+        if self.memory is None:
+            return ""
+        cited = {int(n) for n in re.findall(r"#\s*(?:id\s*)?(\d{1,6})\b", content, re.IGNORECASE)}
+        unknown = sorted(cited - {m.id for m in self.memory.list(limit=100_000)})
+        if not unknown:
+            return ""
+        self._audit("citation_invalide", ids=unknown)
+        return (f"\n\n⚠ Vérification automatique : {', '.join('#' + str(n) for n in unknown)} n'existe pas dans la mémoire "
+                "du projet. Les affirmations qui s'y rattachent ne sont pas étayées.")
+
+    def _remember_intent_check(self, result: "AgentResult") -> str | None:
+        """L'utilisateur demande explicitement de retenir quelque chose, mais remember n'a pas été appelé."""
+        if self.memory_approver is None or not REMEMBER_INTENT_RE.search(self._question):
+            return None
+        if any(e.tool == "remember" for e in result.events):
+            return None
+        return ("L'utilisateur t'a demandé de retenir une information, mais rien n'a été mémorisé : appelle maintenant "
+                "l'outil remember avec une phrase autonome et le type adapté (decision, preference, task, fact).")
+
+    def _memory_citation_check(self, content: str) -> str | None:
+        """La réponse cite-t-elle des souvenirs #N qui n'existent pas ? (hallucination de provenance)"""
+        if self.memory is None:
+            return None
+        cited = {int(n) for n in re.findall(r"#\s*(?:id\s*)?(\d{1,6})\b", content, re.IGNORECASE)}
+        if not cited:
+            return None
+        existing = {m.id for m in self.memory.list(limit=100_000)}
+        unknown = sorted(cited - existing)
+        if not unknown:
+            return None
+        return (f"Ta réponse cite {', '.join('#' + str(n) for n in unknown)}, qui n'existe(nt) pas dans la mémoire du "
+                f"projet (souvenirs existants : {', '.join('#' + str(n) for n in sorted(existing)) or 'aucun'}). "
+                "Corrige ta réponse : ne cite que des souvenirs existants, et si une information n'est ni en mémoire "
+                "ni dans les fichiers, dis que tu ne la connais pas.")
 
     def _handle_write(self, step: int, tool: Tool, args: dict[str, Any]) -> tuple[ToolEvent, str]:
         return ToolEvent(step, tool.name, args, "refusé", "écriture interdite en lecture seule"), "ERREUR : écriture interdite"
@@ -127,9 +228,11 @@ class ReadOnlyAgent:
         lim = self.ws.limits
         schemas = [t.schema() for t in self.tools.values()]
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content": self._system_prompt() + "\nTu es à la racine du projet : tous les chemins sont relatifs à « . »."},
+            {"role": "system", "content": self._system_prompt() + "\nTu es à la racine du projet : tous les chemins sont relatifs à « . »."
+             + self._memory_prompt(question)},
             {"role": "user", "content": question},
         ]
+        self._question = question
         result = AgentResult(answer="")
         seen: dict[str, int] = {}
         self._messages = messages
@@ -156,7 +259,7 @@ class ReadOnlyAgent:
                     messages.append({"role": "assistant", "content": res.content})
                     messages.append({"role": "user", "content": nudge})
                     continue
-                result.answer = res.content.strip()
+                result.answer = res.content.strip() + self._unsupported_warning(res.content)
                 return self._finish(result)
             calls = [dict(tc, id=tc.get("id") or f"call_{uuid.uuid4().hex[:8]}") for tc in res.tool_calls]
             self._last_key = None
@@ -225,6 +328,8 @@ class ReadOnlyAgent:
         if last is not None and still_visible and not any(d in ("erreur", "écriture") for d in self._decisions[last:]):
             msg = "appel identique déjà effectué : utilise le résultat précédent ou change d'approche"
             return ToolEvent(step, name, args, "répété", msg), f"ERREUR : {msg}"
+        if tool.name == "remember":
+            return self._handle_remember(step, args)
         if not tool.read_only:
             return self._handle_write(step, tool, args)
         if self.approver is not None and not self.approver(name, args):
