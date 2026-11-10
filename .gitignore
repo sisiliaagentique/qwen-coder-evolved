@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Poids et artefacts lourds (jamais versionnés)
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.npz
+training/**/checkpoints/
+training/**/adapters/
+
+# Workspace de l'agent et données locales
+workspace/
+data/
+*.sqlite
+*.db
+logs/
+
+# Python / Node
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+
+# macOS
+.DS_Store

@@ -1,0 +1,18 @@
+{
+  "_comment": "Empreinte de référence du modèle original. NE JAMAIS modifier le fichier GGUF. Toute divergence de hash = arrêt et alerte.",
+  "publisher": "nyan-ame",
+  "repo": "Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
+  "api_model_id": "qwen2.5-coder-7b-instruct-abliterated",
+  "gguf_path": "~/.lmstudio/models/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF/Qwen2.5-Coder-7B-Instruct-Abliterated-Q4_K_S.gguf",
+  "size_bytes": 4457769024,
+  "sha256": "7229d42af86ed5a1f32aa4007632c0860fd0f5cb65f100b259a47ab62665bc09",
+  "config_json_sha256": "45320c309764e49e2411b677ddb63a310ba9accb9234dd1d194fb98b1b8bf6c4",
+  "base_model": "Qwen2.5-Coder-7B-Instruct (Alibaba Qwen)",
+  "architecture": "qwen2",
+  "params": "7.6B",
+  "quantization": "Q4_K_S (GGUF v3, file_type 14)",
+  "context_native": 32768,
+  "context_loaded_default": 4096,
+  "tool_calling_template": "Hermes-style <tool_call> JSON (présent dans tokenizer.chat_template)",
+  "recorded_at": "2026-11-10T10:12:00+01:00"
+}
