@@ -92,6 +92,16 @@ qce changes undo : ordre inverse, refus si le fichier a été modifié depuis (c
   fichier dans le même tour ; relance unique si le modèle écrit un diff en texte au lieu d'appeler l'outil ; ≤ 30 écritures.
 - Journaux : jamais de contenu écrit (seulement sa taille), même pour les appels invalides.
 
+## 3 sexies. Exécution contrôlée et correction de bugs (étape 6)
+```
+run_command(command) ─► shlex (sans shell) ─► classify : auto | ask (validation) | deny
+   ─► instantané des sources ─► sandbox-exec (réseau coupé*, écriture = workspace + tmp, /Users et sensibles illisibles)
+   ─► sortie tronquée + fichiers modifiés signalés et annulables          (* sauf commande validée qui en a besoin)
+qce fix : tests ─► [cycle ≤ 3 : localisation des sources + agent allégé (4 outils) ─► diffs validés ─► tests] ─► arrêt
+```
+Modules : `tools/executor.py`, `permissions/commands.py`, `agent/fix_loop.py` ; démos `examples/bugfix/`.
+Note pour l'interface graphique : [`ui-integration.md`](ui-integration.md).
+
 ## 4. Sandbox et retour arrière
 - **Dépôt** : `~/Developer/qwen-coder-evolved/`. Le modèle reste dans `~/.lmstudio/models/` en lecture seule pour le projet.
 - **Workspace agent** : `workspace/` (ignoré par Git), seul dossier où l'agent pourra écrire à partir de l'étape 5.

@@ -14,7 +14,7 @@ expérimental des assistants de code généralistes, sans langage ni framework p
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 5 — création et modification de fichiers avec diff, validation et annulation (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
+Étape 6 — terminal, tests et correction de bugs contrôlés (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
 
 ## Modèle
 | Champ | Valeur |
@@ -77,6 +77,15 @@ exact unique, tolérance aux espaces), `insert_lines`. **Chaque écriture est af
 qu'après ta validation** (oui / non / non + commentaire transmis au modèle) ; aucune approbation automatique.
 Écriture atomique, refus si le fichier a changé depuis la proposition, sauvegardes hors workspace
 (`data/checkpoints/`), annulation avec détection de conflit. Interdits : hors workspace, sensibles, `.git/`, liens.
+
+### Commandes et correction de bugs (étape 6)
+```bash
+bin/qce fix --workspace ~/mon-projet --test "python3 -m unittest"     # ou cargo test, npm test, make test, …
+bin/qce agent --edit --commands --workspace ~/mon-projet "Ajoute un test et fais-le passer"
+```
+Commandes exécutées **sans shell** dans un bac à sable (pas de réseau, écriture limitée au workspace, fichiers
+sensibles illisibles) ; installations, réseau, suppressions et Git destructif demandent ta validation ;
+`sudo`, installations système et publication sont refusés. Les tests sont protégés en mode correction.
 
 ### Benchmark
 ```bash

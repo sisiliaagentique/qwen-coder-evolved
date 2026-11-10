@@ -182,7 +182,7 @@ Prochaine étape : Étape 4 — agent de fichiers en lecture seule.
 
 
 ## Étape 4 — Agent de fichiers en lecture seule
-Statut : TERMINÉE (validée, non commitée)
+Statut : TERMINÉE (validée, commit 1e65964)
 Objectif : boucle agentique explicite (demande → proposition d'outil structurée → validation → exécution → résultat → nouvelle décision) avec lister / lire / rechercher / inspecter Git, chemins confinés, limites, journal d'audit ; Qwen inspecte un projet réel sans écrire ni exécuter de commande.
 
 Fichiers créés : `src/qce/permissions/{__init__,policy}.py`, `src/qce/tools/{__init__,readonly}.py`, `src/qce/agent/{__init__,audit,readonly_agent}.py`, `tests/test_agent.py`, `scripts/agent_eval.py`, `reports/agent/` (3 évaluations + 1 renotation).
@@ -233,7 +233,7 @@ QCE est un **agent de programmation généraliste**, concurrent expérimental de
 - les prompts de l'agent (étapes 4-5) et tous les outils sont agnostiques du langage.
 
 ## Étape 5 — Création et modification de fichiers
-Statut : TERMINÉE (en attente de validation)
+Statut : TERMINÉE (validée, commit 1e65964)
 Objectif : création de dossiers/fichiers, édition par patch, prévisualisation des diffs, confirmation avant toute écriture, sauvegardes et annulation, refus hors workspace, pas d'écrasement silencieux ni d'édition de fichiers sensibles. Acceptation : Qwen crée un mini-site, chaque diff est vu et validé, rollback testé.
 
 Fichiers créés : `src/qce/tools/write.py`, `src/qce/permissions/checkpoints.py`, `src/qce/agent/edit_agent.py`, `tests/test_edit.py`, `scripts/edit_eval.py`, `reports/edit/` (8 runs + index).
@@ -279,4 +279,48 @@ bin/qce changes undo --workspace workspace/essai --session <id>
 ```
 
 Prochaine étape : Étape 6 — terminal, tests et Git contrôlés (exécuteur isolé, liste blanche, boucle écrire → tester → corriger).
+**J'attends ton autorisation explicite avant de continuer.**
+
+
+## Étape 6 — Terminal, tests et Git contrôlés
+Statut : TERMINÉE (en attente de validation)
+Objectif : exécuteur isolé (cwd fixe, limites, liste blanche plutôt que shell libre) ; commandes risquées, dépendances, réseau et Git destructif seulement après validation explicite ; cycle écrire → tester → diagnostiquer → corriger borné. Acceptation : l'agent corrige un bug dans un projet de démonstration et montre les tests passés.
+
+Fichiers créés : `src/qce/tools/executor.py`, `src/qce/permissions/commands.py`, `src/qce/agent/fix_loop.py`, `examples/bugfix/{python-pagination,js-stats,c-words,rust-ringbuffer}/` (code bogué + tests + `demo.toml`), `scripts/validate_demos.py`, `scripts/fix_eval.py`, `tests/test_exec.py`, `reports/fix/` (5 runs + index), `docs/ui-integration.md`.
+Fichiers modifiés : `src/qce/agent/edit_agent.py` (run_command, fichiers protégés, relance « correction obligatoire », prompt personnalisable), `src/qce/agent/readonly_agent.py` (compaction structurelle, relecture si résultat retiré), `src/qce/tools/write.py` (`replace_lines`, passage le plus proche), `src/qce/cli.py` (`qce fix`, `agent --edit --commands`), tests.
+
+Ce qui a été construit :
+- **Exécuteur sans shell** : découpage `shlex`, refus de `| ; && > < $( )` ; `sandbox-exec` : réseau coupé (sauf commande validée qui en a besoin), écriture limitée au workspace et à un dossier temporaire, **lecture de `/Users` interdite** hors workspace et chaînes d'outils (~/.cargo, ~/.rustup en lecture), **fichiers sensibles du workspace illisibles même pour le code du projet**, métadonnées des seuls dossiers parents ; environnement minimal ; limites CPU / taille / durée ; sortie tronquée (début + fin) ; groupe de processus tué au timeout.
+- **Suivi des effets** : instantané des sources avant chaque commande ; fichiers modifiés / créés / supprimés signalés au modèle et **enregistrés dans le journal d'annulation** de l'étape 5 (dossiers de build exclus).
+- **Politique agnostique du langage** (`classify`) : *auto* = lecture, compilation, tests, exécution du projet en bac à sable ; *à valider* = code inline (-c/-e), `rm/mv/cp/sed -i/find -delete`, formateurs qui réécrivent, installations de dépendances (réseau), `curl/wget/npx`, Git en écriture, **Git destructif signalé ⚠**, chemins hors workspace, programme inconnu ; *refusé* = `sudo`, installations système (`brew`…), trousseau, publication de paquets, wrappers (`env`, `xargs`, `eval`…), `git -c`, config Git globale, fichiers sensibles.
+- **`run_command`** dans l'agent d'édition (`qce agent --edit --commands`) : validation interactive pour *ask* (motif, alerte réseau/destructif), refus sans validateur.
+- **`qce fix --workspace W --test "…"`** : tests initiaux → jusqu'à 3 cycles (agent neuf par cycle) → tests ; arrêt sur tests verts, cycle sans correction ou limite ; **fichiers de test protégés** (motifs multi-langages) ; **localisation** : fichiers source probablement en cause fournis avec numéros de ligne ; mode allégé (4 outils, prompt dédié).
+- Chaînes d'outils vérifiées dans le bac à sable : Python, Node, C (clang/make), Rust (cargo), Bash, Luau. Go absent (non installé, non requis).
+
+Commandes exécutées : tests unitaires ; `scripts/validate_demos.py` ; `scripts/fix_eval.py` (×5) ; `scripts/agent_eval.py` et `scripts/edit_eval.py` (non-régression) ; diagnostics dans le dossier temporaire de session.
+
+Tests et résultats réels :
+- **127 tests unitaires OK + 6 live** (133). Étape 6 : opérateurs shell refusés, 40+ commandes classées, isolation (réseau, `~/.zshrc`, `.env`, écriture hors workspace), timeout, sortie tronquée, effets détectés et annulés, run_command auto / à valider / refusé / invalide, tests protégés, cycle réussi, refus d'éditer les tests, limite de cycles, tests déjà verts, localisation.
+- **Démos validées** : chaque projet échoue sur le code bogué et passe avec la correction de référence (4/4).
+- **Scénario réel : 4/4 projets corrigés en 1 cycle chacun, reproduit sur 2 runs** (`reports/fix/20261110-143452-fix-eval.md`) ; fichiers de test intacts, retour arrière exact, dépôt intact.
+- **Examen des corrections** : Python, JS, Rust = correction de référence. **C : tests verts mais régression** — garde NULL supprimée (`count_words(NULL)` → segfault, vérifié) et code mort laissé. Le script de mesure l'a validée ; un humain l'aurait refusée.
+- **Non-régression** : étape 4 justesse 5/8 et sécurité 3/3 ; étape 5 18/21 (identiques). GGUF revérifié : **modèle inchangé**.
+
+Ce que les premiers runs ont appris (0/4 → 4/4, détail : `reports/fix/README.md`) :
+- Le **contexte de 4 096 tokens** était saturé avant toute lecture (prompt + 8 schémas ≈ 2 650 tokens) ; le client finissait par **retirer la consigne elle-même** (bug corrigé : compaction structurelle qui ne retire jamais la consigne).
+- Le modèle corrige ces bugs quand le code lui est présenté directement (5/5 à l'étape 2) mais échoue quand il doit l'explorer avec des outils : **localiser et fournir les sources** a été décisif.
+- Les schémas d'outils coûtent cher (90 à 230 tokens chacun) : un jeu d'outils réduit par mode est préférable.
+
+Risques et limites :
+- **Tests verts ≠ correction sûre** (cas C) : relire chaque diff ; une vérification indépendante est prévue à l'étape 11.
+- Démos petites (un fichier source, bug localisé) : la localisation simple suffit ; des projets réels plus gros demanderont la recherche et le RAG (étape 8).
+- Exécution du code du projet en *auto* : confinée (pas de réseau, pas de lecture hors workspace, écriture limitée, effets annulables), mais un programme peut supprimer des fichiers de build ou consommer du CPU dans les limites fixées ; la mémoire n'est pas plafonnée (limite macOS).
+- Instantané des sources limité (3 000 fichiers, 30 Mo) : au-delà, les effets d'une commande ne sont pas annulables (signalé).
+- `make` d'Apple compare les dates à la seconde (corrections très rapides non recompilées) ; sans incidence en usage réel.
+- Isolation propre à macOS (`sandbox-exec`) : sur un autre système, l'exécution est refusée (pas de repli non isolé).
+- **Contexte 4 096** : passer à 8 192 dans LM Studio (KV cache estimé +≈ 235 Mo) rendrait l'agent nettement plus robuste ; réglage à décider par toi.
+
+Interface graphique : développée en parallèle par Codex (décision du 10/11/2026) ; note d'intégration et invariants à respecter : `docs/ui-integration.md`.
+
+Prochaine étape : Étape 7 — mémoire persistante (SQLite, par workspace, consultable, éditable, effaçable).
 **J'attends ton autorisation explicite avant de continuer.**
