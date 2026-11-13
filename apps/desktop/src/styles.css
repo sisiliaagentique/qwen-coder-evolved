@@ -1425,3 +1425,93 @@ td small {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Mode édition validée et demandes de validation (claude/mode-edition) */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mode-switch button,
+.mode-commands {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--border, #d0d0d0);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mode-switch .mode-active {
+  background: var(--accent-soft, rgba(196, 30, 58, 0.12));
+  border-color: var(--accent, #c41e3a);
+}
+.approval {
+  margin: 8px 16px;
+  padding: 12px;
+  border: 1px solid var(--accent, #c41e3a);
+  border-radius: 10px;
+  background: var(--panel, #fff);
+}
+.approval-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.approval-diff {
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--code-bg, #f6f6f6);
+  font-size: 12px;
+  white-space: pre;
+}
+.approval-diff .diff-add {
+  color: #1a7f37;
+}
+.approval-diff .diff-del {
+  color: #cf222e;
+}
+.approval-diff .diff-hunk {
+  color: #0969da;
+}
+.approval-warning {
+  color: #cf222e;
+  font-weight: 600;
+}
+.approval-command code {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--code-bg, #f6f6f6);
+}
+.approval-comment {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+}
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent, #c41e3a);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}

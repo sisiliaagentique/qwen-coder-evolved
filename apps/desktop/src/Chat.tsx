@@ -1,8 +1,15 @@
-import { ArrowUp, LockKeyhole, MessageSquare, Square } from "lucide-react";
+import {
+  ArrowUp,
+  LockKeyhole,
+  MessageSquare,
+  PencilLine,
+  Square,
+  Terminal,
+} from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { logo, productName } from "./branding";
 import { SafeMarkdown } from "./SafeMarkdown";
-import type { Message } from "./types";
+import type { AgentMode, Message } from "./types";
 
 const starters = [
   "Présente-moi ce workspace",
@@ -18,6 +25,10 @@ interface ChatProps {
   native: boolean;
   projectMode: boolean;
   partial: string;
+  agentMode: AgentMode;
+  allowCommands: boolean;
+  onModeChange: (mode: AgentMode) => void;
+  onCommandsChange: (allowed: boolean) => void;
   onSend: (text: string) => void;
   onCancel: () => void;
 }
@@ -31,6 +42,10 @@ export function Chat({
   native,
   projectMode,
   partial,
+  agentMode,
+  allowCommands,
+  onModeChange,
+  onCommandsChange,
   onSend,
   onCancel,
 }: ChatProps) {
@@ -193,10 +208,54 @@ export function Chat({
                 />
                 {model}
               </span>
-              <span className="read-only">
-                <LockKeyhole size={13} />{" "}
-                {native && !projectMode ? "Chat simple" : "Lecture seule"}
-              </span>
+              {native && projectMode ? (
+                <span
+                  className="mode-switch"
+                  role="group"
+                  aria-label="Mode de l’agent"
+                >
+                  <button
+                    type="button"
+                    className={agentMode === "read" ? "mode-active" : ""}
+                    aria-pressed={agentMode === "read"}
+                    disabled={pending}
+                    onClick={() => onModeChange("read")}
+                  >
+                    <LockKeyhole size={13} /> Lecture seule
+                  </button>
+                  <button
+                    type="button"
+                    className={agentMode === "edit" ? "mode-active" : ""}
+                    aria-pressed={agentMode === "edit"}
+                    disabled={pending}
+                    title="Chaque écriture est montrée en diff et appliquée seulement si tu la valides"
+                    onClick={() => onModeChange("edit")}
+                  >
+                    <PencilLine size={13} /> Édition validée
+                  </button>
+                  {agentMode === "edit" && (
+                    <label
+                      className="mode-commands"
+                      title="Commandes en bac à sable ; les commandes risquées demandent ta validation"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={allowCommands}
+                        disabled={pending}
+                        onChange={(event) =>
+                          onCommandsChange(event.target.checked)
+                        }
+                      />
+                      <Terminal size={13} /> Commandes
+                    </label>
+                  )}
+                </span>
+              ) : (
+                <span className="read-only">
+                  <LockKeyhole size={13} />{" "}
+                  {native && !projectMode ? "Chat simple" : "Lecture seule"}
+                </span>
+              )}
             </div>
             {pending ? (
               <button

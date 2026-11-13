@@ -22,11 +22,18 @@ import {
   useSyncExternalStore,
 } from "react";
 import { logo, productName } from "./branding";
+import { ApprovalPanel } from "./Approval";
 import { Chat } from "./Chat";
 import { demo } from "./demo";
 import { engine, errorText, isNative, type ModelStatus } from "./engine";
 import { Inspector } from "./Inspector";
-import type { Conversation, ToolEvent, Workspace } from "./types";
+import type {
+  AgentMode,
+  ApprovalRequest,
+  Conversation,
+  ToolEvent,
+  Workspace,
+} from "./types";
 import { Audit, Benchmarks, Settings } from "./Views";
 
 type Page = "chat" | "audit" | "settings" | "reports";
@@ -89,6 +96,13 @@ export default function App() {
   const [unavailable, setUnavailable] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Mode de l'agent sur un dossier : lecture seule par défaut ; édition = chaque écriture validée par toi.
+  const [agentMode, setAgentMode] = useState<AgentMode>("read");
+  const [allowCommands, setAllowCommands] = useState(false);
+  const [approval, setApproval] = useState<{
+    request: ApprovalRequest;
+    decide: (approve: boolean, comment: string) => Promise<void>;
+  } | null>(null);
   const activeRun = useRef<AbortController>(null);
   const sidebar = useRef<HTMLElement>(null);
   const context = useRef<HTMLElement>(null);
@@ -112,6 +126,7 @@ export default function App() {
 
   const stop = useCallback(() => {
     activeRun.current?.abort();
+    setApproval(null); // processus arrêté : la demande en attente ne sera jamais appliquée
     setPartial("");
     if (!isNative) {
       activeRun.current = null;
@@ -258,8 +273,22 @@ export default function App() {
           controller.signal,
           onEvent,
           (delta) => setPartial((current) => current + delta),
+          projectMode
+            ? {
+                mode: agentMode,
+                commands: allowCommands,
+                onApproval: (request, decide) =>
+                  setApproval({ request, decide }),
+              }
+            : undefined,
         );
         reply = result.answer;
+        if (result.mode === "edit" && result.changes?.length) {
+          reply +=
+            `\n\n_${result.changes.length} changement(s) appliqué(s) après ta validation : ` +
+            result.changes.map((change) => `\`${change.path}\``).join(", ") +
+            `. Annulables (session \`${result.session}\`)._`;
+        }
         if (projectMode && result.stop && result.stop !== "réponse") {
           reply +=
             "\n\n_L’agent a atteint sa limite d’exécution ou rencontré des erreurs répétées._";
@@ -291,6 +320,7 @@ export default function App() {
     } finally {
       if (activeRun.current === controller) {
         activeRun.current = null;
+        setApproval(null);
         setPartial("");
         setPending(false);
       }
@@ -512,7 +542,11 @@ export default function App() {
                     <>
                       <ShieldCheck size={14} />
                       <span>
-                        {projectMode ? "Agent · lecture seule" : "Chat simple"}
+                        {projectMode
+                          ? agentMode === "edit"
+                            ? "Agent · édition validée"
+                            : "Agent · lecture seule"
+                          : "Chat simple"}
                       </span>
                     </>
                   ) : (
@@ -544,8 +578,27 @@ export default function App() {
                     : "Modèle simulé"}
               </span>
             </header>
+            {approval && (
+              <ApprovalPanel
+                key={approval.request.id}
+                request={approval.request}
+                onDecide={(approve, comment) => {
+                  const { decide } = approval;
+                  setApproval(null);
+                  void decide(approve, comment).catch(() =>
+                    setError(
+                      "La décision n’a pas pu être transmise au moteur.",
+                    ),
+                  );
+                }}
+              />
+            )}
             <Chat
               key={active.id}
+              agentMode={agentMode}
+              allowCommands={allowCommands}
+              onModeChange={setAgentMode}
+              onCommandsChange={setAllowCommands}
               messages={active.messages}
               pending={pending}
               error={error}

@@ -32,3 +32,28 @@ aucun garde-fou** : ceux-ci sont garantis côté code, l'interface ne fait que l
 
 Les callbacks d'approbation sont **synchrones** (l'agent attend la réponse) : dans une interface web, les exécuter
 dans un thread de travail et bloquer sur une file/événement jusqu'au clic de l'utilisateur.
+
+## Mode édition validée (branche `claude/mode-edition`, à relire et fusionner par Codex)
+
+Diagnostic (13/11/2026) : l'interface n'exposait que `ReadOnlyAgent` (étape 4) ; son prompt système dit « lecture
+seule », d'où la réponse « je ne peux ni créer de fichiers ni exécuter de commandes ». Le moteur (étapes 5-6) n'était
+pas en cause : ses outils d'écriture et de commande n'étaient simplement pas branchés au bureau.
+
+Extension du protocole v1 (rétrocompatible : le mode lecture est inchangé) :
+- Requête : une ligne JSON terminée par `\n` ; `op: "agent"` accepte `mode: "read" | "edit"` (défaut `read`) et
+  `commands: bool` (n'a d'effet qu'en édition).
+- En édition, le worker émet `{"v":1,"kind":"approval","request":{id, kind:"write"|"command", summary, path, op,
+  diff, notes, reason, category, network, destructive}}` puis ATTEND sur stdin
+  `{"v":1,"kind":"decision","id":<même id>,"approve":true|false,"comment":"…"}`. Tout écart (canal fermé, JSON
+  invalide, id différent, `approve` non booléen `true`) vaut REFUS.
+- Résultat : `{answer, stop, mode, session, changes:[{id, op, path}]}` ; `op: "changes"` (historique) et
+  `op: "undo", session` (annulation, conflits signalés).
+- Rust : `Operation::Agent { question, mode, commands }`, `Changes`, `Undo { session }` ; stdin gardé ouvert pour
+  les générations en édition ; commande `qce_decide(run_id, id, approve, comment)` ; trames `approval` relayées.
+- Interface : sélecteur « Lecture seule / Édition validée » (+ « Commandes ») dans le compositeur ; panneau
+  `Approval.tsx` (diff coloré ou commande avec motif, alertes réseau/destructif ; Appliquer / Refuser / Refuser et
+  commenter). Arrêter la génération tue le processus : aucune demande en attente n'est appliquée.
+- Protections inchangées : confinement au dossier choisi, fichiers sensibles et `.git/` interdits, commandes sans
+  shell en bac à sable (réseau coupé), `sudo`/installations système/publication refusés, sauvegardes annulables.
+- Tests : `apps/desktop/tests/test_worker_edit.py` (5 tests, faux serveur) ; essai réel avec Qwen documenté dans le
+  message de commit. Non vérifié : rendu dans la fenêtre Tauri et tests Playwright (navigateur de test absent).

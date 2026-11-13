@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use tauri::{ipc::Channel, path::BaseDirectory, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 const WORKER_ERROR: &str = "Le moteur local a interrompu la requête.";
 const MAX_REQUEST: usize = 320_000;
 const MAX_FRAME: u64 = 2_000_000;
+const MAX_COMMENT: usize = 500;
 
 #[derive(Clone)]
 struct Workspace {
@@ -30,10 +31,22 @@ pub struct WorkspaceInfo {
 
 type Process = Arc<Mutex<Child>>;
 
+type Inputs = Arc<Mutex<HashMap<String, ChildStdin>>>;
+
 #[derive(Default)]
 pub struct Engine {
     workspaces: Mutex<HashMap<String, Workspace>>,
     active: Arc<Mutex<Option<(String, Process)>>>,
+    /// Entrée standard des générations en mode édition : les décisions humaines y sont écrites.
+    inputs: Inputs,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentMode {
+    #[default]
+    Read,
+    Edit,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -54,12 +67,31 @@ pub struct Message {
 pub enum Operation {
     Status,
     Reports,
-    List { path: String },
-    Read { path: String, line: u32 },
-    Search { query: String },
+    List {
+        path: String,
+    },
+    Read {
+        path: String,
+        line: u32,
+    },
+    Search {
+        query: String,
+    },
     Git,
-    Chat { messages: Vec<Message> },
-    Agent { question: String },
+    Chat {
+        messages: Vec<Message>,
+    },
+    Agent {
+        question: String,
+        #[serde(default)]
+        mode: AgentMode,
+        #[serde(default)]
+        commands: bool,
+    },
+    Changes,
+    Undo {
+        session: String,
+    },
 }
 
 impl Operation {
@@ -71,6 +103,18 @@ impl Operation {
                 | Self::Search { .. }
                 | Self::Git
                 | Self::Agent { .. }
+                | Self::Changes
+                | Self::Undo { .. }
+        )
+    }
+
+    fn is_interactive(&self) -> bool {
+        matches!(
+            self,
+            Self::Agent {
+                mode: AgentMode::Edit,
+                ..
+            }
         )
     }
 
@@ -85,7 +129,7 @@ pub async fn qce_pick_workspace(app: AppHandle) -> Result<Option<WorkspaceInfo>,
         let Some(selection) = app
             .dialog()
             .file()
-            .set_title("Ouvrir un dossier en lecture seule")
+            .set_title("Ouvrir un dossier de travail")
             .blocking_pick_folder()
         else {
             return Ok(None);
@@ -199,15 +243,21 @@ async fn request(
             .map_err(|_| "Le moteur Python est absent du bundle.")?
     };
     let active = Arc::clone(&engine.active);
-    tauri::async_runtime::spawn_blocking(move || execute(&worker, &input, active, run_id, events))
-        .await
-        .map_err(|_| WORKER_ERROR)?
+    let inputs = operation
+        .is_interactive()
+        .then(|| Arc::clone(&engine.inputs));
+    tauri::async_runtime::spawn_blocking(move || {
+        execute(&worker, &input, active, inputs, run_id, events)
+    })
+    .await
+    .map_err(|_| WORKER_ERROR)?
 }
 
 fn execute(
     worker: &Path,
     input: &[u8],
     active: Arc<Mutex<Option<(String, Process)>>>,
+    inputs: Option<Inputs>,
     run_id: Option<String>,
     events: Option<Channel<Value>>,
 ) -> Result<Value, String> {
@@ -250,7 +300,19 @@ fn execute(
     }
     drop(slot);
 
-    let result = exchange(stdin, stdout, input, events.as_ref());
+    let result = send_request(
+        stdin,
+        input,
+        events.as_ref(),
+        inputs.as_ref(),
+        run_id.as_deref(),
+    )
+    .and_then(|()| exchange(stdout, events.as_ref()));
+    if let (Some(map), Some(id)) = (&inputs, &run_id) {
+        if let Ok(mut map) = map.lock() {
+            map.remove(id); // ferme stdin : toute validation ultérieure vaut refus côté moteur
+        }
+    }
     if let Ok(mut process) = child.lock() {
         // Le protocole ne prévoit aucun travail après la dernière trame.
         if result.is_err() {
@@ -268,19 +330,31 @@ fn execute(
     result
 }
 
-fn exchange(
-    mut stdin: impl Write,
-    stdout: impl Read,
+fn send_request(
+    mut stdin: ChildStdin,
     input: &[u8],
     events: Option<&Channel<Value>>,
-) -> Result<Value, String> {
+    inputs: Option<&Inputs>,
+    run_id: Option<&str>,
+) -> Result<(), String> {
     if let Some(channel) = events {
         channel
             .send(json!({ "kind": "started" }))
             .map_err(|_| WORKER_ERROR)?;
     }
+    // Une requête par ligne. En mode édition, stdin reste ouvert pour les décisions humaines.
     stdin.write_all(input).map_err(|_| WORKER_ERROR)?;
-    drop(stdin);
+    stdin.write_all(b"\n").map_err(|_| WORKER_ERROR)?;
+    stdin.flush().map_err(|_| WORKER_ERROR)?;
+    if let (Some(map), Some(id)) = (inputs, run_id) {
+        map.lock()
+            .map_err(|_| WORKER_ERROR)?
+            .insert(id.to_owned(), stdin);
+    }
+    Ok(())
+}
+
+fn exchange(stdout: impl Read, events: Option<&Channel<Value>>) -> Result<Value, String> {
     let mut reader = BufReader::new(stdout);
     loop {
         let mut line = Vec::new();
@@ -299,7 +373,7 @@ fn exchange(
         match frame["kind"].as_str() {
             Some("result") => return Ok(frame["data"].take()),
             Some("error") => return Err(frame["message"].as_str().unwrap_or(WORKER_ERROR).into()),
-            Some("delta" | "tool") => {
+            Some("delta" | "tool" | "approval") => {
                 let channel = events.ok_or(WORKER_ERROR)?;
                 channel.send(frame).map_err(|_| WORKER_ERROR)?;
             }
@@ -320,6 +394,33 @@ fn cancel(engine: &Engine, run_id: Option<&str>) {
             let _ = process.kill();
         }
     }
+}
+
+/// Transmet la décision humaine (appliquer / refuser, commentaire facultatif) pour une demande de validation.
+#[tauri::command]
+pub fn qce_decide(
+    engine: State<'_, Engine>,
+    run_id: String,
+    id: u32,
+    approve: bool,
+    comment: String,
+) -> Result<(), String> {
+    if comment.chars().count() > MAX_COMMENT {
+        return Err("Commentaire trop long (500 caractères au maximum).".into());
+    }
+    let mut inputs = engine.inputs.lock().map_err(|_| WORKER_ERROR)?;
+    let stdin = inputs
+        .get_mut(&run_id)
+        .ok_or("Aucune validation en attente pour cette génération.")?;
+    let mut line = serde_json::to_vec(
+        &json!({ "v": 1, "kind": "decision", "id": id, "approve": approve, "comment": comment }),
+    )
+    .map_err(|_| WORKER_ERROR)?;
+    line.push(b'\n');
+    stdin
+        .write_all(&line)
+        .and_then(|()| stdin.flush())
+        .map_err(|_| WORKER_ERROR.into())
 }
 
 #[tauri::command]

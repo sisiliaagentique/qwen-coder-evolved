@@ -1,4 +1,12 @@
-"""Protocol v1 between the desktop process and the QCE read-only APIs."""
+"""Protocol v1 between the desktop process and the QCE engine.
+
+Lecture seule par défaut. Mode édition (`op: "agent", mode: "edit"`) : l'agent des étapes 5-6 propose des écritures
+(diff) et, si `commands` est vrai, des commandes ; CHAQUE écriture et chaque commande « à valider » est envoyée au
+bureau sous forme de trame `approval`, et n'est appliquée qu'après une trame `decision` explicite lue sur stdin.
+Aucune décision (canal fermé, trame invalide, mauvais identifiant) vaut refus. Les commandes « refusées » par la
+politique ne sont jamais présentées. Toutes les protections du moteur restent actives (confinement, sensibles,
+.git, bac à sable, sauvegardes annulables).
+"""
 from __future__ import annotations
 
 import json
@@ -15,7 +23,10 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE if (HERE / "src" / "qce").is_dir() else HERE.parents[2]
 sys.path.insert(0, str(ENGINE / "src"))
 
+from qce.agent.edit_agent import EditAgent
 from qce.agent.readonly_agent import ReadOnlyAgent, ToolEvent
+from qce.permissions.checkpoints import CheckpointStore
+from qce.tools.executor import Executor
 from qce.config import ModelLock, Settings
 from qce.lmstudio.client import ChatResult, LMStudioClient, StreamDelta
 from qce.lmstudio.errors import (
@@ -32,11 +43,17 @@ TOOL_LABELS = {
     "read_file": "Lecture d’un fichier",
     "search_text": "Recherche dans les fichiers",
     "git_inspect": "Consultation de Git",
+    "create_directory": "Création d’un dossier",
+    "create_file": "Création d’un fichier",
+    "edit_file": "Modification d’un fichier",
+    "insert_lines": "Insertion dans un fichier",
+    "replace_lines": "Remplacement de lignes",
+    "run_command": "Exécution d’une commande",
 }
 SKIPPED = frozenset(name.casefold() for name in SKIP_DIRS)
 DECISIONS = {
     "autorisé": "Opération exécutée",
-    "refusé": "Bloqué par la politique de lecture seule",
+    "refusé": "Refusé (protection du moteur ou ta décision)",
     "invalide": "Appel ou arguments invalides",
     "erreur": "L’outil a échoué",
     "répété": "Appel déjà traité",
@@ -149,6 +166,48 @@ def reports() -> list[dict]:
     return runs
 
 
+MAX_DECISION = 4096
+
+
+def read_decision(approval_id: int) -> tuple[bool, str]:
+    """Attend la décision humaine pour `approval_id`. Toute anomalie vaut refus (jamais d'accord implicite)."""
+    line = sys.stdin.buffer.readline(MAX_DECISION + 1)
+    if not line or len(line) > MAX_DECISION:
+        return False, ""
+    try:
+        frame = json.loads(line)
+    except ValueError:
+        return False, ""
+    if not (isinstance(frame, dict) and frame.get("v") == 1 and frame.get("kind") == "decision"
+            and frame.get("id") == approval_id):
+        return False, ""
+    comment = frame.get("comment") if isinstance(frame.get("comment"), str) else ""
+    return frame.get("approve") is True, comment[:500]
+
+
+class Approvals:
+    """Demandes de validation envoyées au bureau, numérotées dans l'ordre."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def write(self, proposal) -> tuple[bool, str]:
+        self.count += 1
+        emit("approval", request={
+            "id": self.count, "kind": "write", "summary": proposal.summary, "path": proposal.rel,
+            "op": proposal.op, "diff": proposal.diff[:60_000], "notes": list(proposal.notes),
+        })
+        return read_decision(self.count)
+
+    def command(self, argv: list[str], decision) -> tuple[bool, str]:
+        self.count += 1
+        emit("approval", request={
+            "id": self.count, "kind": "command", "summary": " ".join(argv)[:500], "reason": decision.reason,
+            "category": decision.category, "network": bool(decision.network), "destructive": bool(decision.destructive),
+        })
+        return read_decision(self.count)
+
+
 def tool_event(event: ToolEvent, run_id: str, index: int) -> None:
     emit("tool", event={
         "id": f"{run_id}-{index}", "tool": event.tool if event.tool in TOOL_LABELS else "outil_inconnu",
@@ -162,8 +221,18 @@ def dispatch(request: dict):
     operation = request["op"]
     if operation == "reports":
         return reports()
-    if operation in {"list", "read", "search", "git", "agent"}:
+    if operation in {"list", "read", "search", "git", "agent", "changes", "undo"}:
         ws = workspace(request)
+        if operation == "changes":
+            store = CheckpointStore(ws.root)
+            return [{"id": c.id, "session": c.session, "op": c.op, "path": c.path, "ts": c.ts, "undone": c.undone}
+                    for c in store.changes()][-200:]
+        if operation == "undo":
+            session = request["session"]
+            if not isinstance(session, str) or not re.fullmatch(r"[\w-]{1,64}", session):
+                raise ValueError("Session invalide.")
+            report = CheckpointStore(ws.root).undo_session(session)
+            return {"reverted": report.reverted, "conflicts": report.conflicts, "skipped": report.skipped}
         if operation == "list":
             return list_folder(ws, request["path"])
         if operation in {"read", "search", "git"}:
@@ -205,8 +274,23 @@ def dispatch(request: dict):
         def approve(tool: str, _args: dict) -> bool:
             return tool != "git_inspect" or git_metadata_is_local(ws)
 
-        result = ReadOnlyAgent(lm, ws, approver=approve, on_event=on_event).run(question)
-        return {"answer": result.answer, "stop": result.stopped}
+        mode = request.get("mode", "read")
+        if mode not in ("read", "edit"):
+            raise ValueError("Mode d’agent inconnu.")
+        if mode == "read":
+            result = ReadOnlyAgent(lm, ws, approver=approve, on_event=on_event).run(question)
+            return {"answer": result.answer, "stop": result.stopped, "mode": "read"}
+        commands = request.get("commands") is True
+        store = CheckpointStore(ws.root)
+        approvals = Approvals()
+        agent = EditAgent(lm, ws, write_approver=approvals.write, store=store, on_event=on_event,
+                          executor=Executor(ws, store=store) if commands else None,
+                          command_approver=approvals.command if commands else None)
+        result = agent.run(question)
+        changes = [{"id": c.id, "op": c.op, "path": c.path} for c in store.changes()
+                   if c.session == store.session and not c.undone]
+        return {"answer": result.answer, "stop": result.stopped, "mode": "edit", "session": store.session,
+                "changes": changes}
     if operation == "chat":
         messages = request["messages"]
         if not 1 <= len(messages) <= 24 or messages[-1]["role"] != "user":
@@ -236,7 +320,8 @@ def dispatch(request: dict):
 
 def main() -> None:
     try:
-        raw = sys.stdin.buffer.read(MAX_REQUEST + 1)
+        # Une requête par ligne : en mode édition, stdin reste ouvert pour les trames « decision ».
+        raw = sys.stdin.buffer.readline(MAX_REQUEST + 1)
         if len(raw) > MAX_REQUEST:
             raise ValueError("Requête trop volumineuse.")
         request = json.loads(raw)

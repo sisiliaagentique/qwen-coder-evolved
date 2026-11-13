@@ -11,6 +11,7 @@ fn main() {
             engine::qce_request,
             engine::qce_generate,
             engine::qce_cancel,
+            engine::qce_decide,
         ])
         .build(tauri::generate_context!())
         .expect("Impossible de démarrer Qwen Coder Evolved")

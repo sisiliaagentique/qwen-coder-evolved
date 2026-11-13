@@ -37,3 +37,20 @@ export interface Conversation {
   messages: Message[];
   events: ToolEvent[];
 }
+
+export type AgentMode = "read" | "edit";
+
+/** Demande de validation émise par le moteur (écriture avec diff, ou commande « à valider »). */
+export interface ApprovalRequest {
+  id: number;
+  kind: "write" | "command";
+  summary: string;
+  path?: string;
+  op?: string;
+  diff?: string;
+  notes?: string[];
+  reason?: string;
+  category?: string;
+  network?: boolean;
+  destructive?: boolean;
+}
