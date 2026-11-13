@@ -117,6 +117,11 @@ def classify(argv: list[str], ws: Workspace, cwd: Path | None = None) -> Decisio
             return Decision("ask", "installation de paquets Python (réseau)", "dépendances", network=True)
         return Decision("auto", "consultation pip", "lecture")
     outside = [a for a in args if _outside(ws, cwd, a)]
+    writes = prog in MODIFIES or (prog == "sed" and any(a.startswith("-i") for a in args)) or prog in {"tee", "dd"}
+    if outside and writes:
+        return Decision("deny", f"écriture hors du dossier de travail ({outside[0]}) : ouvre ce dossier comme dossier de "
+                        "travail pour y agir (autorisation explicite) ; le bac à sable bloque toute écriture ailleurs",
+                        "hors-workspace")
     if outside and prog not in {"echo", "printf"}:
         return Decision("ask", f"chemin hors du workspace : {outside[0]}", "hors-workspace")
 

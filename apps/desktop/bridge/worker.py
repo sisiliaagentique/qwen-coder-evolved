@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 ENGINE = HERE if (HERE / "src" / "qce").is_dir() else HERE.parents[2]
 sys.path.insert(0, str(ENGINE / "src"))
 
-from qce.agent.edit_agent import EditAgent
+from qce.agent.edit_agent import CLAIM_RE, EditAgent
 from qce.agent.readonly_agent import ReadOnlyAgent, ToolEvent
 from qce.permissions.checkpoints import CheckpointStore
 from qce.tools.executor import Executor
@@ -208,6 +208,44 @@ class Approvals:
         return read_decision(self.count)
 
 
+SHELL_BLOCK = re.compile(r"```(?:bash|sh|shell|zsh|console|plaintext|text)?\n(.*?)```", re.DOTALL | re.IGNORECASE)
+ACTION_INTENT = re.compile(r"\b(?:cr[ée]e[rz]?|supprime[rz]?|efface[rz]?|modifie[rz]?|ex[ée]cute[rz]?|lance[rz]?|"
+                           r"renomme[rz]?|d[ée]place[rz]?|[ée]cris|installe[rz]?|touch|mkdir|rm|create|delete|run)\b", re.IGNORECASE)
+
+
+def proposed_commands(text: str) -> list[str]:
+    """Commandes écrites dans le texte de la réponse (blocs shell) : de simples propositions."""
+    found: list[str] = []
+    for block in SHELL_BLOCK.findall(text):
+        for line in block.splitlines():
+            line = line.strip().removeprefix("$ ").strip()
+            if line and not line.startswith("#") and re.match(r"[a-z~./][\w./~-]*(\s|$)", line):
+                found.append(line[:300])
+    return found[:10]
+
+
+def execution_report(executed: list[dict], writes: list[dict], proposed: list[str], why_not: str,
+                     claims: bool = False) -> str:
+    """Bilan déterministe ajouté à la réponse : ce qui a été réellement fait vs simplement proposé."""
+    lines = ["", "---", "**Actions réellement effectuées :**"]
+    if not executed and not writes:
+        lines.append("- aucune (rien n’a été écrit ni exécuté)")
+        if claims:
+            lines.append("- ⚠ **La réponse ci-dessus affirme une action qui n’a PAS eu lieu.** Vérifie sur le disque.")
+    lines += [f"- fichier {w['op']} : `{w['path']}`" for w in writes]
+    lines += [f"- commande exécutée en bac à sable : `{e['command']}` → code {e['returncode']}"
+              + (f", fichiers modifiés : {', '.join(e['changed'])}" if e["changed"] else "") for e in executed]
+    if proposed:
+        lines += ["", "**Proposé dans le texte, NON exécuté :**"] + [f"- `{c}`" for c in proposed]
+        lines.append(f"_{why_not}_")
+    return "\n".join(lines)
+
+
+def display_root(root: Path) -> str:
+    home = Path.home()
+    return "~/" + root.relative_to(home).as_posix() if home in root.parents else str(root)
+
+
 def tool_event(event: ToolEvent, run_id: str, index: int) -> None:
     emit("tool", event={
         "id": f"{run_id}-{index}", "tool": event.tool if event.tool in TOOL_LABELS else "outil_inconnu",
@@ -286,11 +324,22 @@ def dispatch(request: dict):
         agent = EditAgent(lm, ws, write_approver=approvals.write, store=store, on_event=on_event,
                           executor=Executor(ws, store=store) if commands else None,
                           command_approver=approvals.command if commands else None)
-        result = agent.run(question)
+        where = display_root(ws.root)
+        context = (f"[Contexte : le dossier de travail ouvert est {where} (racine « . »). Un fichier « exemple.txt » est "
+                   f"créé directement dans {where}. Aucun autre dossier n’est accessible.]\n")
+        result = agent.run(context + question)
         changes = [{"id": c.id, "op": c.op, "path": c.path} for c in store.changes()
                    if c.session == store.session and not c.undone]
-        return {"answer": result.answer, "stop": result.stopped, "mode": "edit", "session": store.session,
-                "changes": changes}
+        executed = [{"command": " ".join(r.argv)[:300], "returncode": r.returncode, "timed_out": r.timed_out,
+                     "changed": r.changed[:10]} for r in agent.command_results]
+        ran = {e["command"] for e in executed}
+        proposed = [c for c in proposed_commands(result.answer) if c not in ran]
+        why = ("Active « Commandes » pour que QCE puisse les exécuter (avec ta validation si nécessaire)."
+               if not commands else "Le modèle les a seulement écrites ; elles n’ont pas été lancées.")
+        answer = result.answer + execution_report(executed, [{"op": c["op"], "path": c["path"]} for c in changes], proposed,
+                                                  why, claims=bool(CLAIM_RE.search(result.answer)))
+        return {"answer": answer, "stop": result.stopped, "mode": "edit", "session": store.session, "changes": changes,
+                "execution": {"workspace": where, "writes": changes, "executed": executed, "proposed_only": proposed}}
     if operation == "chat":
         messages = request["messages"]
         if not 1 <= len(messages) <= 24 or messages[-1]["role"] != "user":
@@ -313,7 +362,15 @@ def dispatch(request: dict):
                     raise ModelMismatchError("Le flux n’identifie pas le modèle QCE attendu.")
                 if not part.content.strip():
                     raise ToolError("Le modèle a renvoyé une réponse vide.")
-                return {"answer": part.content, "stop": part.finish_reason}
+                answer = part.content
+                proposed = proposed_commands(answer)
+                if proposed or ACTION_INTENT.search(messages[-1]["content"]):
+                    answer += ("\n\n---\n**Chat simple : aucune action n’a été effectuée.** Rien n’a été écrit ni exécuté"
+                               + (" ; les commandes ci-dessus sont seulement proposées" if proposed else "") + ". Pour que "
+                               "QCE agisse, ouvre le dossier concerné (par ex. Téléchargements) avec le sélecteur, choisis "
+                               "« Édition validée » (et « Commandes » si besoin) : chaque action te sera soumise.")
+                return {"answer": answer, "stop": part.finish_reason,
+                        "execution": {"executed": [], "writes": [], "proposed_only": proposed}}
         raise ToolError("Le flux LM Studio s’est interrompu.")
     raise ValueError("Opération inconnue.")
 

@@ -117,6 +117,52 @@ class EditModeTest(unittest.TestCase):
         self.assertNotIn("run_command", first)
         self.assertIn("run_command", second)
 
+    def test_out_of_workspace_writes_refused_without_writing(self) -> None:
+        outside = self.base / "Telechargements"
+        outside.mkdir()
+        target = outside / "x.txt"
+        with FakeServer() as srv:
+            scripted(srv, [tool_call("create_file", path=str(target), content=""),
+                           tool_call("run_command", command=f"touch {target}"), completion("Rien n’a été fait.")])
+            frames = run(srv, self.root, [], question="Crée x.txt dans Téléchargements", mode="edit", commands=True)
+        decisions = [f["event"]["decision"] for f in frames if f["kind"] == "tool"]
+        self.assertEqual(decisions, ["refusé", "refusé"])
+        self.assertFalse(any(f["kind"] == "approval" for f in frames))  # jamais présenté : refusé par la politique
+        self.assertFalse(target.exists())
+
+    def test_execution_report_distinguishes_executed_and_proposed(self) -> None:
+        with FakeServer() as srv:
+            scripted(srv, [tool_call("run_command", command="ls"),
+                           completion("Fait. Tu peux aussi lancer :\n```bash\nrm -rf build\n```")])
+            frames = run(srv, self.root, [], question="Liste les fichiers", mode="edit", commands=True)
+        data = frames[-1]["data"]
+        self.assertEqual([e["command"] for e in data["execution"]["executed"]], ["ls"])
+        self.assertEqual(data["execution"]["proposed_only"], ["rm -rf build"])
+        self.assertIn("commande exécutée en bac à sable : `ls` → code 0", data["answer"])
+        self.assertIn("Proposé dans le texte, NON exécuté", data["answer"])
+
+    def test_claimed_action_without_tool_is_flagged(self) -> None:
+        with FakeServer() as srv:
+            scripted(srv, [completion("Le fichier a été créé avec succès."), completion("Le fichier a été créé avec succès.")])
+            frames = run(srv, self.root, [], question="Crée a.txt", mode="edit")
+        self.assertIn("affirme une action qui n’a PAS eu lieu", frames[-1]["data"]["answer"])
+        self.assertFalse((self.root / "a.txt").exists())
+
+    def test_chat_mode_never_acts_and_says_so(self) -> None:
+        st = self.root.stat()
+        env = dict(os.environ, LMSTUDIO_MODEL=MODEL, LMSTUDIO_API_TOKEN="", QCE_TIMEOUT_S="5", QCE_SYSTEM_PROMPT="")
+        with FakeServer() as srv:
+            env["LMSTUDIO_BASE_URL"] = srv.url
+            srv.routes[("POST", "/v1/chat/completions")] = lambda h, b: h.send_sse(
+                [{"model": MODEL, "choices": [{"delta": {"content": "```bash\ntouch ~/Downloads/x.txt\n```"}}]}])
+            out = subprocess.run([sys.executable, "-I", "-B", str(WORKER)], env=env, text=True, capture_output=True,
+                                 input=json.dumps({"v": 1, "op": "chat", "run_id": "c", "messages": [
+                                     {"role": "user", "content": "crée un fichier dans téléchargements"}]}) + "\n", timeout=30)
+        data = json.loads(out.stdout.splitlines()[-1])["data"]
+        self.assertIn("aucune action n’a été effectuée", data["answer"])
+        self.assertEqual(data["execution"]["proposed_only"], ["touch ~/Downloads/x.txt"])
+        del st
+
     def test_unknown_mode_rejected(self) -> None:
         with FakeServer() as srv:
             frames = run(srv, self.root, [], question="q", mode="admin")
