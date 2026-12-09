@@ -2,6 +2,14 @@
 
 # Qwen Coder Evolved
 
+> 🚧 **Projet en cours de développement, pas abouti.** Des fonctionnalités sont incomplètes ou
+> expérimentales, et des mises à jour seront potentiellement ajoutées au fil de l'avancement de la
+> feuille de route (voir [`PROGRESS.md`](PROGRESS.md)). À utiliser à titre expérimental.
+>
+> 🚧 **Work in progress — not finished.** Some features are incomplete or experimental, and updates
+> may be added as the roadmap progresses (see [`PROGRESS.md`](PROGRESS.md)). Use it for
+> experimentation only.
+
 Agent de programmation **généraliste, local, privé et agentique** construit autour du modèle
 **Qwen2.5-Coder-7B-Instruct-Abliterated** servi par LM Studio sur macOS Apple Silicon : un concurrent
 expérimental des assistants de code généralistes, sans langage ni framework privilégié.
@@ -14,7 +22,7 @@ expérimental des assistants de code généralistes, sans langage ni framework p
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). Le RAG local sur le code (étape 8) est en cours : code et tests présents, pas encore validé. L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
+Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). Le RAG local sur le code (étape 8) est en cours : code et tests présents, pas encore validé. L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Son interface est en anglais. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
 
 ## Application desktop macOS
 
