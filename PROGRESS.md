@@ -368,3 +368,8 @@ Risques et limites :
 
 Prochaine étape : Étape 8 — RAG documentaire et codebase (indexation locale, citations chemin:ligne, comparaison avec/sans RAG).
 **J'attends ton autorisation explicite avant de continuer.**
+
+## Étape 8 — RAG documentaire et codebase
+Statut : EN COURS (code et tests commités pour publication, validation et bilan à venir).
+Fichiers : `src/qce/rag/` (chunker, index, réponse sourcée, garde-fous anti-injection), `scripts/rag_eval.py`, `tests/test_rag.py`, `reports/rag/`.
+Tests : 17 tests RAG verts, suite complète 169 tests verts hors ligne (29 ignorés : sandbox macOS et LM Studio réel requis).

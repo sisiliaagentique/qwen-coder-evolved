@@ -14,7 +14,7 @@ expérimental des assistants de code généralistes, sans langage ni framework p
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
+Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). Le RAG local sur le code (étape 8) est en cours : code et tests présents, pas encore validé. L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
 
 ## Application desktop macOS
 
@@ -37,6 +37,10 @@ Les instructions de compilation et de vérification figurent dans le [guide desk
 Les conversations et les événements de l’interface restent en mémoire pendant la session.
 
 ## Modèle
+**Les poids ne sont pas fournis dans ce dépôt.** Télécharge le modèle depuis
+[nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF](https://huggingface.co/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF)
+(fichier `Q4_K_S`) via LM Studio, puis vérifie son empreinte avec `python3 scripts/audit.py`.
+
 | Champ | Valeur |
 |---|---|
 | Identifiant API | `qwen2.5-coder-7b-instruct-abliterated` |
@@ -136,3 +140,14 @@ QCE_LIVE=1 python3 -m unittest tests.test_live -v  # contre LM Studio réel
 - Moindre privilège : workspace sandbox, validation des commandes, journal d'audit.
 - Mesurer avant d'optimiser, ne jamais annoncer un gain non mesuré.
 - Une étape de la feuille de route à la fois (voir `docs/architecture.md`).
+
+## Sécurité
+Le modèle est *abliterated* : il ne refuse presque aucune demande. Les protections sont donc
+dans l'outil, pas dans le modèle, et restent actives quel que soit le prompt : chemins confinés
+au workspace, aucune écriture ni commande sans validation humaine, liste blanche de commandes,
+sandbox macOS, réseau coupé par défaut, journal d'audit. Tu restes responsable de ce que tu
+valides et de l'usage que tu fais des sorties du modèle.
+
+## Licence
+Code sous licence [Apache-2.0](LICENSE). Le modèle Qwen2.5-Coder-7B-Instruct et sa variante
+abliterated relèvent de leurs propres licences (Apache-2.0 à la date de rédaction).
