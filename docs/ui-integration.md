@@ -1,59 +1,59 @@
-# Intégration d'une interface graphique (note pour l'étape 10)
+# Graphical interface integration (note for step 10)
 
-L'interface est développée en parallèle (Codex). Elle doit s'appuyer sur les API existantes et **ne contourner
-aucun garde-fou** : ceux-ci sont garantis côté code, l'interface ne fait que les présenter.
+The interface is developed in parallel (Codex). It must build on the existing APIs and **bypass no
+safeguard**: safeguards are enforced in code, and the interface only presents them.
 
-## Invariants non négociables
-1. **Abliterated** : ne jamais modifier le GGUF ; aucun prompt système contenant des consignes de refus ou de
-   moralisation (`qce.profiles.abliterated_violations(texte)` doit renvoyer `[]`).
-2. **Écritures** : chaque `Proposal` (diff `p.diff`, résumé `p.summary`, notes `p.notes`) est montré à
-   l'utilisateur et appliqué **uniquement** s'il clique « Appliquer ». Pas de bouton « tout accepter », pas
-   d'approbation automatique, pas de délai qui vaudrait accord.
-3. **Commandes** : niveaux décidés par `qce.permissions.commands.classify(argv, workspace)` — `auto` (bac à sable),
-   `ask` (validation obligatoire : afficher `decision.reason`, alerte si `decision.network` ou `decision.destructive`),
-   `deny` (jamais exécutable depuis l'interface).
-4. **Local uniquement** : serveur de l'interface lié à `127.0.0.1` ; aucun appel sortant sans accord explicite ;
-   `LMStudioClient` refuse déjà toute URL non locale sauf `QCE_ALLOW_NETWORK=true`.
-5. **Journaux** : `logs/agent-audit.jsonl` ne contient que des métadonnées ; l'interface ne doit pas y écrire de
-   contenu de fichier ni de prompt.
-6. **Workspace** : choisi explicitement par l'utilisateur ; `Workspace(...)` confine tout (liens, `..`, sensibles).
+## Non-negotiable invariants
+1. **Abliterated**: never modify the GGUF; no system prompt containing refusal or moralizing
+   instructions (`qce.profiles.abliterated_violations(text)` must return `[]`).
+2. **Writes**: every `Proposal` (diff `p.diff`, summary `p.summary`, notes `p.notes`) is shown to the
+   user and applied **only** if they click "Apply". No "accept all" button, no automatic approval,
+   no timeout that counts as consent.
+3. **Commands**: levels decided by `qce.permissions.commands.classify(argv, workspace)` — `auto` (sandbox),
+   `ask` (approval required: show `decision.reason`, warn if `decision.network` or `decision.destructive`),
+   `deny` (never runnable from the interface).
+4. **Local only**: interface server bound to `127.0.0.1`; no outgoing call without explicit consent;
+   `LMStudioClient` already refuses any non-local URL unless `QCE_ALLOW_NETWORK=true`.
+5. **Logs**: `logs/agent-audit.jsonl` holds metadata only; the interface must not write file
+   content or prompts to it.
+6. **Workspace**: chosen explicitly by the user; `Workspace(...)` confines everything (links, `..`, sensitive files).
 
-## Points d'entrée
-| Besoin | API |
+## Entry points
+| Need | API |
 |---|---|
-| Chat | `LMStudioClient.chat_stream(messages, **params)` → `StreamDelta`… puis `ChatResult` ; profils `qce.profiles.get_profile(nom)` |
-| Agent lecture seule | `ReadOnlyAgent(client, Workspace(chemin), on_event=…, audit=AuditLog(…)).run(question)` |
-| Agent édition | `EditAgent(client, ws, write_approver=f(Proposal)->(bool, commentaire), executor=Executor(ws, store), command_approver=f(argv, Decision)->(bool, commentaire), store=CheckpointStore(ws.root))` |
-| Correction de bugs | `run_fix(client, ws, "commande de test", write_approver, command_approver, max_cycles=3)` → `FixReport` (cycles, diffs, sortie finale) |
-| Historique / annulation | `CheckpointStore(ws.root).changes()`, `.sessions()`, `.undo_session(id)`, `.undo_last()` → `UndoReport` (annulés, **conflits**) |
-| Événements temps réel | callback `on_event(ToolEvent)` : `step, tool, args (contenu masqué), decision, reason, duration_s` |
-| Métriques | `reports/benchmarks/*/results.json`, `reports/agent|edit|fix/*.json`, `reports/step3-comparison.md` |
-| Modèle | `client.verify_model()` (verrou abliterated), `client.model_info()` |
+| Chat | `LMStudioClient.chat_stream(messages, **params)` → `StreamDelta`… then `ChatResult`; profiles `qce.profiles.get_profile(name)` |
+| Read-only agent | `ReadOnlyAgent(client, Workspace(path), on_event=…, audit=AuditLog(…)).run(question)` |
+| Edit agent | `EditAgent(client, ws, write_approver=f(Proposal)->(bool, comment), executor=Executor(ws, store), command_approver=f(argv, Decision)->(bool, comment), store=CheckpointStore(ws.root))` |
+| Bug fixing | `run_fix(client, ws, "test command", write_approver, command_approver, max_cycles=3)` → `FixReport` (cycles, diffs, final output) |
+| History / undo | `CheckpointStore(ws.root).changes()`, `.sessions()`, `.undo_session(id)`, `.undo_last()` → `UndoReport` (reverted, **conflicts**) |
+| Real-time events | callback `on_event(ToolEvent)`: `step, tool, args (content masked), decision, reason, duration_s` |
+| Metrics | `reports/benchmarks/*/results.json`, `reports/agent|edit|fix/*.json`, `reports/step3-comparison.md` |
+| Model | `client.verify_model()` (abliterated lock), `client.model_info()` |
 
-Les callbacks d'approbation sont **synchrones** (l'agent attend la réponse) : dans une interface web, les exécuter
-dans un thread de travail et bloquer sur une file/événement jusqu'au clic de l'utilisateur.
+Approval callbacks are **synchronous** (the agent waits for the answer): in a web interface, run them
+in a worker thread and block on a queue/event until the user clicks.
 
-## Mode édition validée (branche `claude/mode-edition`, à relire et fusionner par Codex)
+## Approved-edit mode (branch `claude/mode-edition`, to be reviewed and merged by Codex)
 
-Diagnostic (13/11/2026) : l'interface n'exposait que `ReadOnlyAgent` (étape 4) ; son prompt système dit « lecture
-seule », d'où la réponse « je ne peux ni créer de fichiers ni exécuter de commandes ». Le moteur (étapes 5-6) n'était
-pas en cause : ses outils d'écriture et de commande n'étaient simplement pas branchés au bureau.
+Diagnosis (2026-11-13): the interface only exposed `ReadOnlyAgent` (step 4); its system prompt says
+"read-only", hence the answer "I can neither create files nor run commands". The engine (steps 5-6) was
+not at fault: its write and command tools were simply not wired into the desktop app.
 
-Extension du protocole v1 (rétrocompatible : le mode lecture est inchangé) :
-- Requête : une ligne JSON terminée par `\n` ; `op: "agent"` accepte `mode: "read" | "edit"` (défaut `read`) et
-  `commands: bool` (n'a d'effet qu'en édition).
-- En édition, le worker émet `{"v":1,"kind":"approval","request":{id, kind:"write"|"command", summary, path, op,
-  diff, notes, reason, category, network, destructive}}` puis ATTEND sur stdin
-  `{"v":1,"kind":"decision","id":<même id>,"approve":true|false,"comment":"…"}`. Tout écart (canal fermé, JSON
-  invalide, id différent, `approve` non booléen `true`) vaut REFUS.
-- Résultat : `{answer, stop, mode, session, changes:[{id, op, path}]}` ; `op: "changes"` (historique) et
-  `op: "undo", session` (annulation, conflits signalés).
-- Rust : `Operation::Agent { question, mode, commands }`, `Changes`, `Undo { session }` ; stdin gardé ouvert pour
-  les générations en édition ; commande `qce_decide(run_id, id, approve, comment)` ; trames `approval` relayées.
-- Interface : sélecteur « Lecture seule / Édition validée » (+ « Commandes ») dans le compositeur ; panneau
-  `Approval.tsx` (diff coloré ou commande avec motif, alertes réseau/destructif ; Appliquer / Refuser / Refuser et
-  commenter). Arrêter la génération tue le processus : aucune demande en attente n'est appliquée.
-- Protections inchangées : confinement au dossier choisi, fichiers sensibles et `.git/` interdits, commandes sans
-  shell en bac à sable (réseau coupé), `sudo`/installations système/publication refusés, sauvegardes annulables.
-- Tests : `apps/desktop/tests/test_worker_edit.py` (5 tests, faux serveur) ; essai réel avec Qwen documenté dans le
-  message de commit. Non vérifié : rendu dans la fenêtre Tauri et tests Playwright (navigateur de test absent).
+Protocol v1 extension (backward compatible: read mode is unchanged):
+- Request: one JSON line ending with `\n`; `op: "agent"` accepts `mode: "read" | "edit"` (default `read`) and
+  `commands: bool` (only has an effect in edit mode).
+- In edit mode, the worker emits `{"v":1,"kind":"approval","request":{id, kind:"write"|"command", summary, path, op,
+  diff, notes, reason, category, network, destructive}}` then WAITS on stdin for
+  `{"v":1,"kind":"decision","id":<same id>,"approve":true|false,"comment":"…"}`. Any deviation (closed channel,
+  invalid JSON, different id, `approve` not the boolean `true`) counts as a DENIAL.
+- Result: `{answer, stop, mode, session, changes:[{id, op, path}]}`; `op: "changes"` (history) and
+  `op: "undo", session` (undo, conflicts reported).
+- Rust: `Operation::Agent { question, mode, commands }`, `Changes`, `Undo { session }`; stdin kept open for
+  edit-mode generations; command `qce_decide(run_id, id, approve, comment)`; `approval` frames relayed.
+- Interface: "Read-only / Approved edits" switch (+ "Commands") in the composer; `Approval.tsx` panel
+  (colored diff or command with its reason, network/destructive warnings; Apply / Deny / Deny and
+  comment). Stopping the generation kills the process: no pending request is applied.
+- Protections unchanged: confinement to the chosen folder, sensitive files and `.git/` forbidden, commands without
+  a shell in a sandbox (network off), `sudo`/system installs/publishing denied, undoable backups.
+- Tests: `apps/desktop/tests/test_worker_edit.py` (5 tests, fake server); real run with Qwen documented in the
+  commit message. Not verified: rendering in the Tauri window and Playwright tests (test browser missing).

@@ -1,40 +1,40 @@
-# Qwen Coder Evolved — application desktop
+# Qwen Coder Evolved — desktop app
 
-L’application macOS se connecte au moteur Python de QCE et à LM Studio sur la
-boucle locale. Démarre le serveur local de LM Studio et charge le modèle QCE
-indiqué dans `config/model.lock.json`. Dans **Paramètres**, tu peux vérifier
-l’état de la connexion, le profil du chat et le contexte chargé.
+The macOS app connects to the QCE Python engine and to LM Studio over the local
+loopback. Start the LM Studio local server and load the QCE model listed in
+`config/model.lock.json`. In **Settings**, you can check the connection
+status, the chat profile and the loaded context.
 
-- **Chat simple** utilise le modèle avec une réponse progressive et un historique
-  borné à la conversation ouverte.
-- **Ouvrir un dossier…** active l’agent en lecture seule, l’explorateur, la recherche
-  et l’état Git. L’agent traite chaque demande séparément. L’explorateur ignore
-  les liens symboliques et les fichiers sensibles. Git requiert un dossier
-  `.git` local au projet.
-- **Journal d’audit** affiche les décisions d’outils de la session, avec filtre.
-  Les conversations et le journal restent en mémoire jusqu’à la fermeture.
-- **Benchmarks** affiche les totaux et la provenance des rapports QCE fournis
-  avec la version.
+- **Simple chat** uses the model with streamed answers and a history limited
+  to the open conversation.
+- **Open a folder…** turns on the read-only agent, the explorer, search
+  and Git status. The agent handles each request separately. The explorer skips
+  symbolic links and sensitive files. Git requires a `.git` folder local to
+  the project.
+- **Audit log** shows the session's tool decisions, with a filter.
+  Conversations and the log stay in memory until the app closes.
+- **Benchmarks** shows the totals and the source of the QCE reports shipped
+  with the release.
 
-Le Markdown ignore le HTML et les images. Les liens sont rendus en texte.
-Dans un navigateur, Vite affiche la démonstration UI-B avec ses données fictives.
+Markdown ignores HTML and images. Links are rendered as text.
+In a browser, Vite shows the UI-B demo with its sample data.
 
-## Lancer sur macOS
+## Run on macOS
 
-L’app utilise Python 3.11 ou plus récent installé sur le Mac. Les emplacements
-recherchés sont `/opt/homebrew/bin/python3`, `/usr/local/bin/python3` et
-`/usr/bin/python3`, dans cet ordre. Le bundle contient les modules Python du
-moteur, sa configuration versionnée et les rapports de benchmark.
+The app uses Python 3.11 or newer installed on the Mac. It looks in
+`/opt/homebrew/bin/python3`, `/usr/local/bin/python3` and
+`/usr/bin/python3`, in that order. The bundle contains the engine's Python
+modules, its versioned configuration and the benchmark reports.
 
-Depuis `apps/desktop`, avec Node.js, npm, Rust et les outils en ligne de commande
-de Xcode installés.
+From `apps/desktop`, with Node.js, npm, Rust and the Xcode command line tools
+installed:
 
 ```sh
 npm ci
 npm run tauri dev
 ```
 
-Pour produire et ouvrir le bundle de développement avec une signature locale ad hoc.
+To build and open the development bundle with a local ad hoc signature:
 
 ```sh
 APPLE_SIGNING_IDENTITY=- CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
@@ -42,12 +42,12 @@ APPLE_SIGNING_IDENTITY=- CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCR
 open 'src-tauri/target/debug/bundle/macos/Qwen Coder Evolved.app'
 ```
 
-Par défaut, la connexion utilise `http://127.0.0.1:1234`. Pour un autre port
-local ou un serveur authentifié, lance l’app depuis un environnement contenant
-`LMSTUDIO_BASE_URL` ou `LMSTUDIO_API_TOKEN`. Le pont interdit les adresses
-distantes, les proxies et les redirections HTTP.
+By default, the connection uses `http://127.0.0.1:1234`. For another local
+port or an authenticated server, start the app from an environment that sets
+`LMSTUDIO_BASE_URL` or `LMSTUDIO_API_TOKEN`. The bridge rejects remote
+addresses, proxies and HTTP redirects.
 
-## Vérifier
+## Verify
 
 ```sh
 npm run build
@@ -58,19 +58,19 @@ npx playwright install chromium
 npm test
 ```
 
-Les tests Python passent par le vrai processus du pont et un serveur de test
-local. Ils couvrent le flux de chat, le verrou du modèle, les décisions de
-l’agent, les refus de lecture, les limites de l’explorateur, Git et les rapports.
-Les tests Playwright vérifient l’interface en mode démonstration, la navigation
-clavier à 640 × 540, l’accessibilité automatisée et le rendu de Markdown hostile.
-Ils peuvent utiliser un Chrome déjà installé avec
+The Python tests go through the real bridge process and a local test
+server. They cover the chat flow, the model lock, the agent's decisions,
+denied reads, the explorer's limits, Git and the reports.
+The Playwright tests check the interface in demo mode, keyboard navigation
+at 640 × 540, automated accessibility and the rendering of hostile Markdown.
+They can use an already installed Chrome with
 `PLAYWRIGHT_CHROMIUM='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`.
 
-## Pont local
+## Local bridge
 
-`src/engine.ts` appelle les commandes Tauri. Rust conserve les dossiers choisis
-dans le sélecteur natif et lance `bridge/worker.py` avec une requête JSON.
-Le pont échange ses résultats en JSONL v1 et appelle les points d’entrée Python
-de QCE. Les événements de l’agent transmettent le type d’outil, la décision et
-la durée. Les arguments, contenus lus et réponses ne figurent pas dans l’audit.
-L’arrêt de la réponse ferme le processus et sa connexion à LM Studio.
+`src/engine.ts` calls the Tauri commands. Rust keeps the folders chosen in
+the native picker and starts `bridge/worker.py` with a JSON request.
+The bridge returns its results as JSONL v1 and calls the QCE Python entry
+points. Agent events carry the tool type, the decision and the duration.
+Arguments, file contents and answers are not included in the audit.
+Stopping an answer closes the process and its connection to LM Studio.

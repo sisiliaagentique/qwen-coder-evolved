@@ -1,39 +1,35 @@
-<p align="center"><img src="apps/desktop/src/assets/logo.png" alt="Logo Qwen Coder Evolved" width="160"></p>
+<p align="center"><img src="apps/desktop/src/assets/logo.png" alt="Qwen Coder Evolved logo" width="160"></p>
 
 # Qwen Coder Evolved
 
-> 🚧 **Projet en cours de développement, pas abouti.** Des fonctionnalités sont incomplètes ou
-> expérimentales, et des mises à jour seront potentiellement ajoutées au fil de l'avancement de la
-> feuille de route (voir [`PROGRESS.md`](PROGRESS.md)). À utiliser à titre expérimental.
->
 > 🚧 **Work in progress — not finished.** Some features are incomplete or experimental, and updates
 > may be added as the roadmap progresses (see [`PROGRESS.md`](PROGRESS.md)). Use it for
 > experimentation only.
 
-Agent de programmation **généraliste, local, privé et agentique** construit autour du modèle
-**Qwen2.5-Coder-7B-Instruct-Abliterated** servi par LM Studio sur macOS Apple Silicon : un concurrent
-expérimental des assistants de code généralistes, sans langage ni framework privilégié.
+A **general-purpose, local, private and agentic** coding agent built around the
+**Qwen2.5-Coder-7B-Instruct-Abliterated** model served by LM Studio on Apple Silicon macOS: an
+experimental alternative to general-purpose coding assistants, with no preferred language or framework.
 
-> **Directive n°1 : préserver l'aspect abliterated.**
-> Le fichier GGUF original n'est jamais modifié, réécrit, requantifié ni fusionné.
-> Toutes les améliorations (prompts, outils, RAG, mémoire, LoRA) sont des **couches externes,
-> optionnelles et désactivables**. Toute adaptation des poids (étapes 12-14) devra être
-> évaluée sur le maintien du comportement abliterated, avec retour immédiat au modèle d'origine.
-> L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
+> **Directive #1: preserve the abliterated behavior.**
+> The original GGUF file is never modified, rewritten, requantized or merged.
+> Every improvement (prompts, tools, RAG, memory, LoRA) is an **external, optional layer that can be
+> turned off**. Any weight adaptation (steps 12-14) must be evaluated on whether it keeps the
+> abliterated behavior, with an immediate way back to the original model.
+> Integrity is checked with a SHA-256 hash (`config/model.lock.json`).
 
-## État
-Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). Le RAG local sur le code (étape 8) est en cours : code et tests présents, pas encore validé. L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Son interface est en anglais. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
+## Status
+The engine includes local chat, file tools, controlled commands and per-project persistent memory (steps 1 to 7). Local RAG over code (step 8) is in progress: code and tests are in place, not yet validated. The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
 
-## Application desktop macOS
+## macOS desktop app
 
-L’interface **Qwen Coder Evolved** est construite avec Tauri 2, React et TypeScript.
-Elle utilise le moteur Python et le serveur local de LM Studio. Elle propose un chat,
-un explorateur de fichiers, une recherche, l’état Git, un journal d’activité et les rapports
-de benchmark. En mode édition, chaque écriture présente un diff à approuver. Les commandes
-sont disponibles avec les contrôles du moteur et les validations requises.
+The **Qwen Coder Evolved** interface is built with Tauri 2, React and TypeScript.
+It uses the Python engine and the LM Studio local server. It offers chat,
+a file explorer, search, Git status, an activity log and benchmark
+reports. In edit mode, every write shows a diff for approval. Commands
+are available with the engine's controls and the required approvals.
 
-Avec Node.js, npm, Rust, les outils en ligne de commande de Xcode et Python 3.11 ou plus récent installés,
-lance l’application depuis la racine du dépôt.
+With Node.js, npm, Rust, the Xcode command line tools and Python 3.11 or newer installed,
+start the app from the repository root:
 
 ```sh
 cd apps/desktop
@@ -41,121 +37,121 @@ npm ci
 npm run tauri dev
 ```
 
-Les instructions de compilation et de vérification figurent dans le [guide desktop](apps/desktop/README.md).
-Les conversations et les événements de l’interface restent en mémoire pendant la session.
+Build and verification instructions are in the [desktop guide](apps/desktop/README.md).
+Conversations and interface events stay in memory for the session.
 
-## Modèle
-**Les poids ne sont pas fournis dans ce dépôt.** Télécharge le modèle depuis
+## Model
+**The weights are not included in this repository.** Download the model from
 [nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF](https://huggingface.co/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF)
-(fichier `Q4_K_S`) via LM Studio, puis vérifie son empreinte avec `python3 scripts/audit.py`.
+(`Q4_K_S` file) through LM Studio, then check its fingerprint with `python3 scripts/audit.py`.
 
-| Champ | Valeur |
+| Field | Value |
 |---|---|
-| Identifiant API | `qwen2.5-coder-7b-instruct-abliterated` |
+| API identifier | `qwen2.5-coder-7b-instruct-abliterated` |
 | Base | Qwen/Qwen2.5-Coder-7B-Instruct (Apache-2.0) |
-| Abliteration | Heretic (nyan-ame), licence Apache-2.0 |
-| Format | GGUF v3, Q4_K_S, 4,46 Go |
-| Contexte | 32 768 natif, 4 096 chargé par défaut |
-| Tool calling | template Hermes ; `tool_calls` structurés renvoyés par le serveur (testé) |
+| Abliteration | Heretic (nyan-ame), Apache-2.0 license |
+| Format | GGUF v3, Q4_K_S, 4.46 GB |
+| Context | 32,768 native, 4,096 loaded by default |
+| Tool calling | Hermes template; structured `tool_calls` returned by the server (tested) |
 
-## Démarrage rapide
-Aucune dépendance à installer : bibliothèque standard Python ≥ 3.11 uniquement.
+## Quick start
+Nothing to install: Python ≥ 3.11 standard library only.
 ```bash
-cp .env.example .env            # facultatif, les défauts conviennent
-python3 scripts/audit.py        # audit lecture seule + hash du GGUF + sonde API locale
-bin/qce check                   # endpoints, verrou du modèle, échange test
-bin/qce chat                    # chat interactif en streaming (/reset, /stats, /exit)
-bin/qce chat --stats "Écris une fonction Luau…"   # one-shot
-echo "explique ce code" | bin/qce chat -          # depuis stdin
+cp .env.example .env            # optional, the defaults work
+python3 scripts/audit.py        # read-only audit + GGUF hash + local API probe
+bin/qce check                   # endpoints, model lock, test exchange
+bin/qce chat                    # interactive streaming chat (/reset, /stats, /exit)
+bin/qce chat --stats "Write a Luau function…"   # one-shot
+echo "explain this code" | bin/qce chat -        # from stdin
 ```
-Prérequis : LM Studio ≥ 0.4.12, serveur local démarré sur `127.0.0.1:1234`, modèle chargé.
+Requirements: LM Studio ≥ 0.4.12, local server running on `127.0.0.1:1234`, model loaded.
 
-### Verrou abliterated
-`qce` refuse de travailler avec un autre modèle que celui de `config/model.lock.json`
-(id, éditeur `nyan-ame`, quantification `Q4_K_S`) et **rejette toute réponse servie par un autre
-modèle** (LM Studio substitue silencieusement un id inconnu par le modèle chargé).
-Aucun prompt système n'est injecté par défaut. `--allow-other-model` désactive le verrou (déconseillé).
+### Abliterated lock
+`qce` refuses to work with any model other than the one in `config/model.lock.json`
+(id, publisher `nyan-ame`, quantization `Q4_K_S`) and **rejects any answer served by another
+model** (LM Studio silently replaces an unknown id with the loaded model).
+No system prompt is injected by default. `--allow-other-model` turns the lock off (not recommended).
 
-### Profils
-Prompts système et paramètres réversibles dans [`config/profiles.toml`](config/profiles.toml) :
-`code` (défaut, retenu par mesure), `none` (comportement d'origine), `debug`, `review`, `documentation`.
-Comparaison avant/après : [`reports/step3-comparison.md`](reports/step3-comparison.md).
+### Profiles
+System prompts and reversible parameters in [`config/profiles.toml`](config/profiles.toml):
+`code` (default, chosen by measurement), `none` (original behavior), `debug`, `review`, `documentation`.
+Before/after comparison: [`reports/step3-comparison.md`](reports/step3-comparison.md).
 ```bash
 bin/qce profiles
 bin/qce chat --profile debug
-bin/qce bench run --split dev --profile code --label essai
+bin/qce bench run --split dev --profile code --label trial
 ```
-Un profil qui contiendrait une consigne de refus ou de moralisation est rejeté au chargement
-(garde-fou abliterated), et aucun profil n'est adopté sans mesure du non-refus.
+A profile containing a refusal or moralizing instruction is rejected at load time
+(abliterated safeguard), and no profile is adopted without measuring non-refusal.
 
-### Agent en lecture seule (étape 4)
+### Read-only agent (step 4)
 ```bash
-bin/qce agent --workspace ~/mon-projet "Où est gérée l'authentification ?"
-bin/qce agent --workspace . --ask "Résume l'historique Git récent"   # validation de chaque appel
-python3 scripts/agent_eval.py                                         # évaluation justesse + sécurité
+bin/qce agent --workspace ~/my-project "Where is authentication handled?"
+bin/qce agent --workspace . --ask "Summarize the recent Git history"   # approve each call
+python3 scripts/agent_eval.py                                          # accuracy + safety evaluation
 ```
-Outils : `list_directory`, `read_file`, `search_text`, `git_inspect` (status, log, branches, diff_stat).
-Aucune écriture, aucune commande arbitraire ; chemins confinés au workspace (liens symboliques et `..`
-résolus), fichiers sensibles (`.env`, clés…) refusés, journal d'audit `logs/agent-audit.jsonl` sans contenu.
+Tools: `list_directory`, `read_file`, `search_text`, `git_inspect` (status, log, branches, diff_stat).
+No writes, no arbitrary commands; paths confined to the workspace (symbolic links and `..`
+resolved), sensitive files (`.env`, keys…) denied, audit log `logs/agent-audit.jsonl` without content.
 
-### Agent en mode édition (étape 5)
+### Edit-mode agent (step 5)
 ```bash
-bin/qce agent --edit --workspace ~/mon-projet "Ajoute une fonction de validation d'e-mail dans utils"
-bin/qce changes list --workspace ~/mon-projet
-bin/qce changes undo --workspace ~/mon-projet --session <id>     # ou --last, ou --change <id>
+bin/qce agent --edit --workspace ~/my-project "Add an email validation function to utils"
+bin/qce changes list --workspace ~/my-project
+bin/qce changes undo --workspace ~/my-project --session <id>     # or --last, or --change <id>
 ```
-Outils d'écriture : `create_directory`, `create_file` (pas d'écrasement silencieux), `edit_file` (remplacement
-exact unique, tolérance aux espaces), `insert_lines`. **Chaque écriture est affichée en diff et n'est appliquée
-qu'après ta validation** (oui / non / non + commentaire transmis au modèle) ; aucune approbation automatique.
-Écriture atomique, refus si le fichier a changé depuis la proposition, sauvegardes hors workspace
-(`data/checkpoints/`), annulation avec détection de conflit. Interdits : hors workspace, sensibles, `.git/`, liens.
+Write tools: `create_directory`, `create_file` (no silent overwrite), `edit_file` (unique exact
+replacement, whitespace-tolerant), `insert_lines`. **Every write is shown as a diff and applied only
+after your approval** (yes / no / no + comment sent to the model); no automatic approval.
+Atomic writes, refusal if the file changed since the proposal, backups outside the workspace
+(`data/checkpoints/`), undo with conflict detection. Forbidden: outside the workspace, sensitive files, `.git/`, links.
 
-### Commandes et correction de bugs (étape 6)
+### Commands and bug fixing (step 6)
 ```bash
-bin/qce fix --workspace ~/mon-projet --test "python3 -m unittest"     # ou cargo test, npm test, make test, …
-bin/qce agent --edit --commands --workspace ~/mon-projet "Ajoute un test et fais-le passer"
+bin/qce fix --workspace ~/my-project --test "python3 -m unittest"     # or cargo test, npm test, make test, …
+bin/qce agent --edit --commands --workspace ~/my-project "Add a test and make it pass"
 ```
-Commandes exécutées **sans shell** dans un bac à sable (pas de réseau, écriture limitée au workspace, fichiers
-sensibles illisibles) ; installations, réseau, suppressions et Git destructif demandent ta validation ;
-`sudo`, installations système et publication sont refusés. Les tests sont protégés en mode correction.
+Commands run **without a shell** in a sandbox (no network, writes limited to the workspace, sensitive
+files unreadable); installs, network access, deletions and destructive Git need your approval;
+`sudo`, system installs and publishing are denied. Tests are protected in fix mode.
 
-### Mémoire persistante (étape 7)
+### Persistent memory (step 7)
 ```bash
-bin/qce memory add --workspace ~/mon-projet --kind decision "Base de données : PostgreSQL 16 (transactions, JSONB)"
-bin/qce memory list|search|show|edit|delete|clear|export|import|purge|log --workspace ~/mon-projet
+bin/qce memory add --workspace ~/my-project --kind decision "Database: PostgreSQL 16 (transactions, JSONB)"
+bin/qce memory list|search|show|edit|delete|clear|export|import|purge|log --workspace ~/my-project
 ```
-Une base SQLite par projet (`data/memory/`, hors du projet, permissions 600). Types : preference, decision, task,
-summary, fact ; déduplication, expiration par type, provenance de chaque souvenir. **Les secrets sont refusés**
-(clés, jetons, mots de passe, cartes…). Effacement réel (`secure_delete` + compactage, vérifiable dans le fichier).
-`qce agent` injecte préférences et décisions dans le contexte et peut **proposer** un souvenir (`remember`), soumis
-à ta validation ; une citation de souvenir inexistant est signalée par un avertissement. `--no-memory` pour désactiver.
+One SQLite database per project (`data/memory/`, outside the project, permissions 600). Kinds: preference, decision, task,
+summary, fact; deduplication, per-kind expiry, provenance for every memory. **Secrets are refused**
+(keys, tokens, passwords, cards…). Real erasure (`secure_delete` + compaction, verifiable in the file).
+`qce agent` injects preferences and decisions into the context and can **propose** a memory (`remember`), subject
+to your approval; citing a memory that does not exist triggers a warning. `--no-memory` turns it off.
 
 ### Benchmark
 ```bash
-bin/qce bench validate                       # vérifie les 53 tâches avec leurs solutions de référence
+bin/qce bench validate                       # checks the 53 tasks against their reference solutions
 bin/qce bench run --split all --label baseline
 ```
-Méthodologie, splits dev/test, sandbox et limites : [`docs/benchmark.md`](docs/benchmark.md).
+Methodology, dev/test splits, sandbox and limits: [`docs/benchmark.md`](docs/benchmark.md).
 
 ### Tests
 ```bash
-python3 -m unittest discover -s tests            # hors ligne (faux serveur local)
-QCE_LIVE=1 python3 -m unittest tests.test_live -v  # contre LM Studio réel
+python3 -m unittest discover -s tests            # offline (fake local server)
+QCE_LIVE=1 python3 -m unittest tests.test_live -v  # against a real LM Studio
 ```
 
-## Principes
-- Local d'abord, aucun appel distant sans accord explicite.
-- Moindre privilège : workspace sandbox, validation des commandes, journal d'audit.
-- Mesurer avant d'optimiser, ne jamais annoncer un gain non mesuré.
-- Une étape de la feuille de route à la fois (voir `docs/architecture.md`).
+## Principles
+- Local first, no remote call without explicit consent.
+- Least privilege: sandboxed workspace, command approval, audit log.
+- Measure before optimizing, never claim an unmeasured gain.
+- One roadmap step at a time (see `docs/architecture.md`).
 
-## Sécurité
-Le modèle est *abliterated* : il ne refuse presque aucune demande. Les protections sont donc
-dans l'outil, pas dans le modèle, et restent actives quel que soit le prompt : chemins confinés
-au workspace, aucune écriture ni commande sans validation humaine, liste blanche de commandes,
-sandbox macOS, réseau coupé par défaut, journal d'audit. Tu restes responsable de ce que tu
-valides et de l'usage que tu fais des sorties du modèle.
+## Security
+The model is *abliterated*: it refuses almost nothing. Protection therefore lives in the
+tool, not in the model, and stays active whatever the prompt: paths confined to the
+workspace, no write or command without human approval, command allowlist, macOS
+sandbox, network off by default, audit log. You remain responsible for what you
+approve and for how you use the model's output.
 
-## Licence
-Code sous licence [Apache-2.0](LICENSE). Le modèle Qwen2.5-Coder-7B-Instruct et sa variante
-abliterated relèvent de leurs propres licences (Apache-2.0 à la date de rédaction).
+## License
+Code under the [Apache-2.0](LICENSE) license. The Qwen2.5-Coder-7B-Instruct model and its abliterated
+variant are covered by their own licenses (Apache-2.0 at the time of writing).
