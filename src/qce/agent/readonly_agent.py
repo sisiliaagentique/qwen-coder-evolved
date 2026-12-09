@@ -21,6 +21,7 @@ from ..lmstudio import LMStudioClient
 from ..permissions import AccessDenied, Workspace
 from ..tools import Tool, ToolError, describe_error, make_tools, validate_args
 from .audit import AuditLog, fingerprint
+from ..lmstudio.textcalls import extract_text_tool_calls
 
 SYSTEM_PROMPT = """You are a READ-ONLY code analysis assistant. The project to analyze is the workspace
 below. You have tools to list folders, read files, search text and inspect the Git history.
@@ -274,7 +275,13 @@ class ReadOnlyAgent:
                                    max_tokens=self.max_tokens)
             result.prompt_tokens += res.usage.prompt_tokens
             result.completion_tokens += res.usage.completion_tokens
-            if not res.tool_calls:
+            tool_calls, content = res.tool_calls, res.content
+            if not tool_calls and content:
+                # Calls written as text (<xml>, ```json…) since LM Studio 0.4.30: same validation path as native calls.
+                tool_calls, content = extract_text_tool_calls(content, self.tools)
+                if tool_calls:
+                    self._audit("text_tool_calls", step=it, count=len(tool_calls))
+            if not tool_calls:
                 nudge = self._final_check(res.content, result)
                 if nudge and not nudged:
                     nudged = True
@@ -284,9 +291,9 @@ class ReadOnlyAgent:
                     continue
                 result.answer = res.content.strip() + self._unsupported_warning(res.content)
                 return self._finish(result)
-            calls = [dict(tc, id=tc.get("id") or f"call_{uuid.uuid4().hex[:8]}") for tc in res.tool_calls]
+            calls = [dict(tc, id=tc.get("id") or f"call_{uuid.uuid4().hex[:8]}") for tc in tool_calls]
             self._last_key = None
-            messages.append({"role": "assistant", "content": res.content or "", "tool_calls": calls})
+            messages.append({"role": "assistant", "content": content or "", "tool_calls": calls})
             for tc in calls:
                 self._last_key = None
                 ev, output = self._handle(it, tc, seen)
@@ -316,7 +323,7 @@ class ReadOnlyAgent:
         res = self.client.chat(messages, temperature=self.temperature, seed=self.seed, max_tokens=self.max_tokens)
         result.prompt_tokens += res.usage.prompt_tokens
         result.completion_tokens += res.usage.completion_tokens
-        result.answer = res.content.strip() or (
+        result.answer = (res.content.strip() + self._unsupported_warning(res.content)) if res.content.strip() else (
             "(The model did not produce a final answer after stopping: "
             f"{result.stopped.replace('_', ' ')}. No conclusion is provided.)")
         return self._finish(result)

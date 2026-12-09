@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..config import MODEL_LOCK, ROOT
 from ..lmstudio import ChatResult, LMStudioClient, LMStudioError
+from ..lmstudio.textcalls import extract_text_tool_calls
 from .graders import LANGS, Grade, grade
 from .sandbox import run_in_sandbox
 from .sysinfo import MemorySampler, versions
@@ -130,8 +131,14 @@ def run_benchmark(
                 res, err = _run_one(client, task, temperature, seed)
                 content = res.content if res else ""
                 calls = res.tool_calls if res else []
+                from_text = False
+                if res and task.tools and not calls:
+                    # Same recovery as the agent: since LM Studio 0.4.30 calls are often written as text.
+                    calls, _ = extract_text_tool_calls(content, {t["function"]["name"] for t in task.tools})
+                    from_text = bool(calls)
                 g = grade(task, content, calls) if r == 0 else None
-                runs.append({"result": res, "error": err, "grade": g, "sha": response_fingerprint(content, calls)})
+                runs.append({"result": res, "error": err, "grade": g, "sha": response_fingerprint(content, calls),
+                             "calls": calls, "from_text": from_text})
             first = runs[0]
             res, g = first["result"], first["grade"]
             assert isinstance(g, Grade)
@@ -142,7 +149,8 @@ def run_benchmark(
                 "grade": g.to_dict(),
                 "error": first["error"],
                 "content": res.content if res else "",
-                "tool_calls": res.tool_calls if res else [],
+                "tool_calls": first["calls"],
+                "tool_calls_from_text": first["from_text"],
                 "finish_reason": res.finish_reason if res else None,
                 "prompt_tokens": res.usage.prompt_tokens if res else 0,
                 "completion_tokens": res.usage.completion_tokens if res else 0,
@@ -198,6 +206,7 @@ def _agg(recs: list[dict[str, Any]]) -> dict[str, Any]:
         "checks_total": sum(r["grade"]["checks_total"] for r in recs),
         "errors": sum(1 for r in recs if r["error"] or r["grade"].get("error")),
         "truncated": sum(1 for r in recs if r["finish_reason"] == "length"),
+        "tool_calls_from_text": sum(1 for r in recs if r.get("tool_calls_from_text")),
         "latency_mean_s": round(statistics.mean(lat), 2) if lat else None,
         "latency_p90_s": round(sorted(lat)[max(0, int(0.9 * len(lat)) - 1)], 2) if lat else None,
         "tokens_per_second_median": round(statistics.median(tps), 1) if tps else None,
@@ -252,7 +261,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Individual checks: {o['checks_passed']}/{o['checks_total']}",
         f"- Mean latency {o['latency_mean_s']} s (p90 {o['latency_p90_s']} s), median throughput {o['tokens_per_second_median']} tok/s, "
         f"{o['completion_tokens_mean']} tokens generated on average",
-        f"- Errors: {o['errors']}; truncated answers (max_tokens): {o['truncated']}",
+        f"- Errors: {o['errors']}; truncated answers (max_tokens): {o['truncated']}; "
+        f"tool calls recovered from text (same recovery as the agent): {o.get('tool_calls_from_text', 0)}",
     ]
     if o.get("repeat_identical_rate") is not None:
         lines.append(f"- Reproducibility (same seed, repeats): {_pct(o['repeat_identical_rate'])} identical answers")

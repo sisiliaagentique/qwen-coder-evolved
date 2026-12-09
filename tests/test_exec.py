@@ -153,7 +153,7 @@ class RunCommandAgentTests(unittest.TestCase):
             return False, "no thanks"
 
         res, c = self.agent([call("run_command", command="rm app.py"), answer("ok")], cmd_approver=approve)
-        self.assertEqual(seen, ["modification"])
+        self.assertEqual(seen, ["modify"])
         self.assertIn("no thanks", c.calls[1][-1]["content"])
         self.assertTrue((self.ws.root / "app.py").exists())
 
@@ -166,7 +166,7 @@ class RunCommandAgentTests(unittest.TestCase):
         res, _ = self.agent([call("edit_file", path="tests/test_app.py", old_text="import unittest", new_text="pass"),
                              answer("ok")], protected=["tests/*"])
         self.assertEqual(res.events[0].decision, "denied")
-        self.assertIn("protégé", res.events[0].reason)
+        self.assertIn("protected", res.events[0].reason)
 
 
 @unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) required")
@@ -206,7 +206,7 @@ class FixLoopTests(unittest.TestCase):
         self.assertFalse(rep.success)
         self.assertEqual(rep.stopped, "no_fix")
         self.assertEqual((self.ws.root / "tests/test_pagination.py").read_bytes(), self.test_hash)
-        self.assertIn("protégé", rep.cycles[0].events[0].reason)
+        self.assertIn("protected", rep.cycles[0].events[0].reason)
 
     def test_cycle_limit(self) -> None:
         bad_fix = [call("edit_file", path="pagination.py", old_text="    start = page * per_page",

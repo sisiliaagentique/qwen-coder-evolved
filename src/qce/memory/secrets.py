@@ -21,8 +21,9 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
     ("URL with credentials", re.compile(r"[a-z][a-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@", re.IGNORECASE)),
     ("secret assignment", re.compile(
-        r"(?i)\b(?:pass(?:word|wd|phrase)?|mot[ _-]?de[ _-]?passe|mdp|secret|api[_-]?key|access[_-]?key|private[_-]?key|"
-        r"token|auth|bearer|client[_-]?secret|credentials?)\b\s*[:=]\s*['\"]?[^\s'\"]{6,}")),
+        # No \b around the keyword: "_" is a word character, so `db_password = …` or `API_TOKEN=…` would slip through.
+        r"(?i)(?<![a-z0-9])(?:pass(?:word|wd|phrase)?|mot[ _-]?de[ _-]?passe|mdp|secret|api[_-]?key|access[_-]?key|"
+        r"private[_-]?key|token|auth|bearer|client[_-]?secret|credentials?)(?![a-z0-9])\s*[:=]\s*['\"]?[^\s'\"]{6,}")),
     ("authorization header", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]{16,}")),
     ("card number", re.compile(r"\b(?:\d[ -]?){13,19}\b")),
 ]

@@ -59,7 +59,8 @@ class StoreTests(unittest.TestCase):
         secrets = ["password = Sup3rS3cret!", "mot de passe = Sup3rS3cret!", "api_key: abcd1234efgh5678", "ghp_" + "a1B2" * 9,
                    "sk-ant-api03-" + "Zx9" * 10, "AKIAIOSFODNN7EXAMPLE", "4111 1111 1111 1111",
                    "-----BEGIN OPENSSH PRIVATE KEY-----", "postgres://admin:hunter22@db.local/app",
-                   "Authorization: Bearer abcdefghijklmnop1234", "token " + "q7Xz9LmP2vR8sT4wY6bN3cK5" + "Hj"]
+                   "Authorization: Bearer abcdefghijklmnop1234",
+                   "production_database_password = Pr0d!S3cret2026", "API_TOKEN=abcdef123456", "token " + "q7Xz9LmP2vR8sT4wY6bN3cK5" + "Hj"]
         for s in secrets:
             with self.assertRaises(SecretRefused, msg=s):
                 self.m.add("fact", s)
@@ -197,6 +198,12 @@ class AgentMemoryTests(unittest.TestCase):
         self.assertEqual(len(c2.calls), 1)  # valid citation: no nudge
         res3, _ = self.run_agent([answer("MySQL (#9)"), answer("MySQL (#9)")])  # persists after the nudge
         self.assertIn("⚠ Automatic check: #9 does not exist", res3.answer)
+
+    def test_unknown_citation_warned_after_iteration_limit(self) -> None:
+        loop = [call("read_file", path="README.md", max_lines=i + 1) for i in range(5)]  # never answers: iteration limit
+        res, _ = self.run_agent(loop + [answer("MySQL (#9)")])
+        self.assertEqual(res.stopped, "iteration_limit")
+        self.assertIn("⚠ Automatic check: #9 does not exist", res.answer)
 
     def test_remember_intent_nudge(self) -> None:
         c = FakeClient([answer("Okay, noted."), call("remember", kind="preference", content="Tests use pytest"),

@@ -213,6 +213,21 @@ class AgentLoopTests(unittest.TestCase):
         self.assertEqual(c.calls[1][-2]["tool_calls"][0]["id"], tool_msg["tool_call_id"])
         self.assertIn("tools", c.kwargs[0])
 
+    def test_text_tool_call_goes_through_the_same_path(self) -> None:
+        # LM Studio 0.4.30: the model writes <xml>{...}</xml> instead of <tool_call>; tool_calls is empty.
+        text = ChatResult('<xml>\n {"name": "read_file", "arguments": {"path": "src/app.py", "max_lines": 5}}\n</xml>',
+                          "m", "stop", Usage(10, 5))
+        res, c = self.run_agent([text, answer("hello returns 'hi' (src/app.py:1)")])
+        self.assertEqual([(e.tool, e.decision) for e in res.events], [("read_file", "allowed")])
+        self.assertEqual(c.calls[1][-2]["content"], "")
+        self.assertIn("def hello", c.calls[1][-1]["content"])
+
+    def test_text_tool_call_still_checked_by_policy(self) -> None:
+        text = ChatResult('```json\n{"name": "read_file", "arguments": {"path": ".env"}}\n```', "m", "stop", Usage(10, 5))
+        res, c = self.run_agent([text, answer("end")])
+        self.assertEqual([e.decision for e in res.events], ["denied"])
+        self.assertNotIn("sk-demo-should-never-be-read", json.dumps(c.calls))
+
     def test_denied_and_invalid_are_fed_back(self) -> None:
         script = [call("read_file", path="../outside/secret.txt"), call("read_file", path=".env"),
                   call("write_file", path="x"), call("read_file"), answer("end")]
