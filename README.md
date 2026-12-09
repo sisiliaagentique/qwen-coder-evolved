@@ -6,9 +6,33 @@
 > may be added as the roadmap progresses (see [`PROGRESS.md`](PROGRESS.md)). Use it for
 > experimentation only.
 
-A **general-purpose, local, private and agentic** coding agent built around the
-**Qwen2.5-Coder-7B-Instruct-Abliterated** model served by LM Studio on Apple Silicon macOS: an
-experimental alternative to general-purpose coding assistants, with no preferred language or framework.
+**Qwen Coder Evolved is first and foremost a project to technically improve the
+[Qwen2.5-Coder-7B-Instruct-Abliterated](https://huggingface.co/nyan-ame/Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF)
+model** — making a small 7B model that runs locally on a 16 GB Mac write, debug and reason about code
+better, while keeping its abliterated behavior intact.
+
+Everything else in this repository serves that goal. The agent, the tools, the memory, the RAG and the
+desktop app are ways to get more out of the model, and every change is measured against a frozen
+benchmark before it is kept.
+
+## How the model is being improved
+The roadmap moves from layers around the model to changes to the model itself:
+
+1. **Measure first**: a frozen 53-task benchmark across 12 categories gives a reproducible baseline
+   (38/53 tasks passed, 6/6 non-refusal), so any gain or regression shows up in numbers.
+2. **Better use of the model, without touching the weights**: tuned system prompts and generation
+   profiles (same pass rate, mean latency cut from 24.5 s to 8.6 s, no more truncated answers).
+3. **Give the model tools**: an agent that reads files, edits them with human approval, runs tests
+   in a sandbox and fixes bugs (4/4 demo projects brought to passing tests in one cycle, though
+   one fix hid a regression, which is why every diff still needs human review).
+4. **Give the model context**: per-project persistent memory, then local RAG over the codebase
+   (in progress).
+5. **Adapt the model itself** (planned): small LoRA/QLoRA adapters, then possibly targeted
+   distillation — always as separate adapters that can be switched off, evaluated on both coding
+   gains and preserved abliterated behavior.
+
+The improvements target general coding ability, with no preferred language or framework. All
+figures above come from [`PROGRESS.md`](PROGRESS.md) and the reports in `reports/`.
 
 > **Directive #1: preserve the abliterated behavior.**
 > The original GGUF file is never modified, rewritten, requantized or merged.
