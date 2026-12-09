@@ -257,6 +257,19 @@ class LMStudioClient:
                 raise ModelMismatchError("modèle non conforme au verrou : " + ", ".join(problems))
         return info
 
+    def embed(self, texts: list[str], model: str = "text-embedding-nomic-embed-text-v1.5", batch: int = 32) -> list[list[float]]:
+        """Embeddings locaux (`/v1/embeddings`). Modèle d'embedding distinct : le verrou abliterated (chat) ne s'y
+        applique pas ; la politique réseau (localhost uniquement) s'applique."""
+        out: list[list[float]] = []
+        for i in range(0, len(texts), batch):
+            part = texts[i:i + batch]
+            data = self._json("POST", "/v1/embeddings", {"model": model, "input": part})
+            items = sorted(data.get("data", []), key=lambda d: d.get("index", 0))
+            if len(items) != len(part):
+                raise APIError(f"embeddings : {len(items)} vecteurs reçus pour {len(part)} textes")
+            out.extend(it["embedding"] for it in items)
+        return out
+
     def context_length(self) -> int:
         info = self.model_info()
         return info.loaded_context_length or 4096  # 4096 = défaut LM Studio, prudent

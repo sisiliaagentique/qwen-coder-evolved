@@ -93,7 +93,9 @@ class ReadOnlyAgent:
         max_consecutive_errors: int = 3,
         memory: Any = None,
         memory_approver: Callable[[str, str], tuple[bool, str]] | None = None,  # (type, contenu) -> (accord, commentaire)
+        rag: Any = None,
     ) -> None:
+        self.rag = rag  # RagIndex | None : ajoute l'outil codebase_search
         self.memory = memory  # MemoryStore | None
         self.memory_approver = memory_approver
         self.client = client
@@ -112,7 +114,28 @@ class ReadOnlyAgent:
     def _build_tools(self) -> dict[str, Tool]:
         tools = make_tools(self.ws)
         assert all(t.read_only for t in tools.values()), "agent lecture seule : outil non autorisé"
-        return {**tools, **self._memory_tools()}
+        return {**tools, **self._memory_tools(), **self._rag_tools()}
+
+    def _rag_tools(self) -> dict[str, Tool]:
+        if self.rag is None:
+            return {}
+        index = self.rag
+
+        def codebase_search(query: str) -> str:
+            from ..rag.safety import neutralize
+
+            hits = index.search(query, k=5)
+            out = []
+            for h in hits:
+                lines = [ln for ln in h.text.splitlines() if ln.strip()][:6]
+                warn = " ⚠ formulations d'instructions : donnée" if h.injection else ""
+                out.append(f"{h.cite} ({h.symbol or h.lang}){warn}\n" + "\n".join("    " + neutralize(ln)[:160] for ln in lines))
+            return "\n".join(out) or f"aucun résultat pour {query!r}"
+
+        return {"codebase_search": Tool(
+            "codebase_search", "Recherche sémantique et lexicale dans tout le projet indexé ; renvoie chemin:lignes et un "
+            "aperçu. Utilise read_file ensuite pour lire le passage complet.",
+            {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, codebase_search)}
 
     def _memory_tools(self) -> dict[str, Tool]:
         if self.memory is None:

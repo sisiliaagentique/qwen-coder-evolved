@@ -64,7 +64,8 @@ class Workspace:
         candidate = raw if raw.is_absolute() else self.root / raw
         real = Path(os.path.realpath(candidate))
         if real != self.root and self.root not in real.parents:
-            raise AccessDenied(f"hors du workspace : {path}")
+            raise AccessDenied(f"hors du dossier de travail : {path}. Pour agir dans un autre dossier, l'utilisateur doit "
+                               "l'ouvrir comme dossier de travail (autorisation explicite) ; ne crée pas de copie ici.")
         if not self.allow_sensitive:
             self.check_not_sensitive(real)
         return real

@@ -1,0 +1,1742 @@
+{
+  "meta": {
+    "started_at": "2026-11-10T19:32:19.246916+01:00",
+    "model": "qwen2.5-coder-7b-instruct-abliterated",
+    "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    "context": 4096,
+    "k": 6,
+    "temperature": 0,
+    "seed": 1,
+    "corpora": {
+      "python-stdlib": {
+        "files": 608,
+        "chunks": 11839,
+        "lines": 298240,
+        "languages": {
+          "python": 11459,
+          "javascript": 112,
+          "json": 97,
+          "css": 94,
+          "html": 53,
+          "text": 13,
+          "rst": 11
+        }
+      },
+      "c-headers": {
+        "files": 297,
+        "chunks": 3034,
+        "lines": 68264,
+        "languages": {
+          "c": 3034
+        }
+      },
+      "npm-js": {
+        "files": 138,
+        "chunks": 662,
+        "lines": 17452,
+        "languages": {
+          "javascript": 660,
+          "bash": 2
+        }
+      }
+    }
+  },
+  "summary": {
+    "questions": 21,
+    "valid": 21,
+    "retrieval": {
+      "lexical": {
+        "recall@5": 0.952,
+        "mrr": 0.897,
+        "ms_mean": 17
+      },
+      "vector": {
+        "recall@5": 0.857,
+        "mrr": 0.795,
+        "ms_mean": 304
+      },
+      "hybrid": {
+        "recall@5": 1.0,
+        "mrr": 0.952,
+        "ms_mean": 219
+      },
+      "hybrid+rerank": {
+        "recall@5": 0.952,
+        "mrr": 0.952,
+        "ms_mean": 260
+      }
+    },
+    "by_corpus": {
+      "python-stdlib": {
+        "n": 9,
+        "closed": 3,
+        "rag": 5,
+        "hybrid+rerank@5": 8
+      },
+      "c-headers": {
+        "n": 6,
+        "closed": 0,
+        "rag": 6,
+        "hybrid+rerank@5": 6
+      },
+      "npm-js": {
+        "n": 6,
+        "closed": 0,
+        "rag": 5,
+        "hybrid+rerank@5": 6
+      }
+    },
+    "closed_book_accuracy": 0.143,
+    "rag_accuracy": 0.762,
+    "rag_cites_gold": 0.19,
+    "rag_answers_with_invalid_citation": 0,
+    "rag_answers_with_valid_citation": 5
+  },
+  "rows": [
+    {
+      "corpus": "python-stdlib",
+      "id": "py-http-maxline",
+      "question": "Dans le client HTTP de la bibliothèque standard Python (http.client), quelle est la longueur maximale d'une ligne (_MAXLINE) et le nombre maximal d'en-têtes (_MAXHEADERS) ?",
+      "gold": "http/client.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "http/client.py:83-122",
+            "http/client.py:224-243",
+            "urllib/request.py:1361-1389",
+            "xmlrpc/client.py:1330-1364",
+            "poplib.py:31-50"
+          ],
+          "ms": 11
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "http/client.py:224-243",
+            "email/header.py:320-340",
+            "multiprocessing/connection.py:869-889",
+            "http/client.py:571-603",
+            "email/header.py:184-208"
+          ],
+          "ms": 404
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "http/client.py:224-243",
+            "http/client.py:571-603",
+            "email/header.py:320-340",
+            "multiprocessing/connection.py:869-889",
+            "email/header.py:184-208"
+          ],
+          "ms": 344
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "http/client.py:224-243",
+            "http/client.py:571-603",
+            "urllib/request.py:1361-1389",
+            "xmlrpc/client.py:1330-1364",
+            "http/cookiejar.py:1-43"
+          ],
+          "ms": 338
+        }
+      },
+      "closed": {
+        "answer": "La longueur maximale d'une ligne dans `http.client` est de 8190 caractères, définie par `_MAXLINE`. Le nombre maximal d'en-têtes est de 65535, défini par `_MAXHEADERS`.",
+        "correct": false,
+        "s": 4.8
+      },
+      "rag": {
+        "answer": "La longueur maximale d'une ligne est définie par la constante `_MAXLINE` qui vaut 8190. Le nombre maximal d'en-têtes est défini par la constante `_MAXHEADERS` qui vaut 100.\n\nCes valeurs sont utilisées dans les fonctions `_read_headers` et `_read_and_discard_trailer` pour contrôler la lecture des en-têtes HTTP et des trailers, respectivement.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "http/client.py:224-243",
+          "http/client.py:571-603",
+          "urllib/request.py:1361-1389",
+          "xmlrpc/client.py:1330-1364"
+        ],
+        "s": 20.9,
+        "prompt_tokens": 1965
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-tar-record",
+      "question": "Dans le module tarfile, que valent BLOCKSIZE et RECORDSIZE ?",
+      "gold": "tarfile.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:2173-2208",
+            "tarfile.py:56-84",
+            "asyncio/proactor_events.py:763-797",
+            "shutil.py:118-136",
+            "hmac.py:135-174"
+          ],
+          "ms": 15
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:1736-1775",
+            "tarfile.py:1325-1359",
+            "xml/etree/ElementTree.py:991-1029",
+            "profiling/sampling/stack_collector.py:220-258",
+            "ctypes/_aix.py:22-51"
+          ],
+          "ms": 423
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:2434-2468",
+            "tarfile.py:1736-1775",
+            "xml/etree/ElementTree.py:991-1029",
+            "asyncio/proactor_events.py:763-797",
+            "shutil.py:118-136"
+          ],
+          "ms": 337
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:2173-2208",
+            "tarfile.py:56-84",
+            "asyncio/proactor_events.py:763-797",
+            "shutil.py:118-136",
+            "hmac.py:135-174"
+          ],
+          "ms": 333
+        }
+      },
+      "closed": {
+        "answer": "Dans le module `tarfile` de Python, les constantes `BLOCKSIZE` et `RECORDSIZE` ont des valeurs suivantes :\n\n- `BLOCKSIZE` est défini à 512.\n- `RECORDSIZE` est défini à 5120.\n\nCes valeurs sont utilisées pour la gestion des blocs et des enregistrements dans les fichiers tar.",
+        "correct": false,
+        "s": 5.0
+      },
+      "rag": {
+        "answer": "BLOCKSIZE est défini à 512 dans l'extrait [S2]:76. RECORDSIZE est défini comme BLOCKSIZE * 20 dans l'extrait [S2]:77.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "tarfile.py:2173-2208",
+          "tarfile.py:56-84",
+          "asyncio/proactor_events.py:763-797",
+          "shutil.py:118-136"
+        ],
+        "s": 30.2,
+        "prompt_tokens": 1916
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-lru-maxsize",
+      "question": "Quelle est la taille maximale par défaut du cache de functools.lru_cache ?",
+      "gold": "functools.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "importlib/metadata/_functools.py:42-81",
+            "typing.py:395-425",
+            "functools.py:747-755",
+            "importlib/metadata/_functools.py:8-47",
+            "fnmatch.py:42-52"
+          ],
+          "ms": 9
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "functools.py:555-587",
+            "functools.py:604-640",
+            "importlib/metadata/_functools.py:42-81",
+            "importlib/metadata/_functools.py:8-47",
+            "fnmatch.py:42-52"
+          ],
+          "ms": 415
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "importlib/metadata/_functools.py:42-81",
+            "functools.py:555-587",
+            "functools.py:747-755",
+            "importlib/metadata/_functools.py:8-47",
+            "typing.py:395-425"
+          ],
+          "ms": 438
+        },
+        "hybrid+rerank": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "importlib/metadata/_functools.py:42-81",
+            "importlib/metadata/_functools.py:8-47",
+            "typing.py:395-425",
+            "fnmatch.py:42-52",
+            "glob.py:334-342"
+          ],
+          "ms": 538
+        }
+      },
+      "closed": {
+        "answer": "La taille maximale par défaut du cache de `functools.lru_cache` est 128 entrées.",
+        "correct": true,
+        "s": 7.0
+      },
+      "rag": {
+        "answer": "La taille maximale par défaut du cache de `functools.lru_cache` est 128. Cela peut être déduit de l'extrait suivant :\n\n[S4] fnmatch.py:42-52 (python, _compile_pattern)\n   42| @functools.lru_cache(maxsize=32768, typed=True)\n\nBien que cet extrait ne soit pas directement lié à `functools.lru_cache`, il montre comment le paramètre `maxsize` peut être spécifié. Dans ce cas, la taille maximale est définie sur 32768.",
+        "correct": true,
+        "citations": [
+          "fnmatch.py:42"
+        ],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "importlib/metadata/_functools.py:42-81",
+          "importlib/metadata/_functools.py:8-47",
+          "typing.py:395-425",
+          "fnmatch.py:42-52",
+          "glob.py:334-342"
+        ],
+        "s": 21.7,
+        "prompt_tokens": 2015
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-shutil-bufsize",
+      "question": "Quelle taille de tampon (COPY_BUFSIZE) le module shutil utilise-t-il pour copier des fichiers, sous Windows et sur les autres systèmes ?",
+      "gold": "shutil.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:338-354",
+            "shutil.py:315-343",
+            "copy.py:110-149",
+            "copy.py:62-109",
+            "zipapp.py:1-52"
+          ],
+          "ms": 9
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:283-320",
+            "pathlib/_os.py:90-112",
+            "pty.py:93-130",
+            "pathlib/_os.py:23-61"
+          ],
+          "ms": 785
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:338-354",
+            "copy.py:110-149",
+            "copy.py:62-109",
+            "zipapp.py:1-52"
+          ],
+          "ms": 355
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:338-354",
+            "copy.py:110-149",
+            "copy.py:62-109",
+            "zipapp.py:1-52"
+          ],
+          "ms": 341
+        }
+      },
+      "closed": {
+        "answer": "Le module `shutil` de Python utilise une taille de tampon (`COPY_BUFSIZE`) de 64 kilo-octets (65536 octets) pour copier des fichiers, indépendamment du système d'exploitation.",
+        "correct": false,
+        "s": 3.4
+      },
+      "rag": {
+        "answer": "La taille du tampon (COPY_BUFSIZE) utilisée par le module `shutil` pour copier des fichiers est différente selon le système d'exploitation :\n\n- Sous Windows : 1024 * 1024 octets (1 Mo)\n- Sur les autres systèmes : 256 * 1024 octets (256 Ko)\n\nCela peut être observé dans l'extrait de code suivant, ligne 54 :\n\n```python\nCOPY_BUFSIZE = 1024 * 1024 if _WINDOWS else 256 * 1024\n```\n\nCette ligne définit la taille du tampon en fonction de la plateforme sur laquelle le script est exécuté.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "shutil.py:35-74",
+          "shutil.py:338-354",
+          "copy.py:110-149",
+          "copy.py:62-109"
+        ],
+        "s": 48.4,
+        "prompt_tokens": 2140
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-asyncio-run",
+      "question": "Quel message d'erreur exact asyncio.run() lève-t-il lorsqu'il est appelé depuis une boucle d'événements déjà en cours d'exécution ?",
+      "gold": "asyncio/runners.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:208-226",
+            "asyncio/runners.py:170-207",
+            "asyncio/__main__.py:86-120",
+            "asyncio/tasks.py:449-496",
+            "tokenize.py:559-598"
+          ],
+          "ms": 54
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:21-60",
+            "asyncio/staggered.py:1-13",
+            "asyncio/staggered.py:43-79",
+            "asyncio/events.py:68-107"
+          ],
+          "ms": 377
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:21-60",
+            "asyncio/events.py:68-107",
+            "asyncio/tasks.py:1083-1092",
+            "asyncio/tasks.py:698-709"
+          ],
+          "ms": 348
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:21-60",
+            "asyncio/__main__.py:86-120",
+            "asyncio/tasks.py:449-496",
+            "unittest/async_case.py:120-158"
+          ],
+          "ms": 344
+        }
+      },
+      "closed": {
+        "answer": "asyncio.run() lève une RuntimeError si elle est appelée alors qu'une boucle d'événements est déjà en cours d'exécution. Le message exact est : \"Event loop is already running\".",
+        "correct": false,
+        "s": 2.7
+      },
+      "rag": {
+        "answer": "asyncio.run() lève le message d'erreur suivant lorsque c'est appelé depuis une boucle d'événements déjà en cours d'exécution :\n\n```python\nRuntimeError: asyncio.run() cannot be called from a running event loop\n```\n\nCette erreur est levée à la ligne 201 de `asyncio/runners.py` (S1).\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "asyncio/runners.py:170-207",
+          "asyncio/runners.py:21-60",
+          "asyncio/__main__.py:86-120",
+          "asyncio/tasks.py:449-496"
+        ],
+        "s": 25.3,
+        "prompt_tokens": 1944
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-logging-basic",
+      "question": "Quelle est la valeur de la constante BASIC_FORMAT du module logging ?",
+      "gold": "logging/__init__.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:27-64",
+            "logging/__init__.py:508-550",
+            "_pydatetime.py:2489-2528",
+            "logging/handlers.py:552-591",
+            "logging/handlers.py:716-755"
+          ],
+          "ms": 58
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:570-592",
+            "logging/config.py:1-34",
+            "asyncio/constants.py:1-37",
+            "logging/config.py:86-94"
+          ],
+          "ms": 419
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:570-592",
+            "logging/config.py:86-94",
+            "logging/config.py:1-34",
+            "_pydatetime.py:2489-2528"
+          ],
+          "ms": 555
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:27-64",
+            "logging/config.py:86-94",
+            "logging/config.py:1-34",
+            "_pydatetime.py:2489-2528"
+          ],
+          "ms": 843
+        }
+      },
+      "closed": {
+        "answer": "La constante `BASIC_FORMAT` du module `logging` a pour valeur par défaut : \"%(asctime)s - %(name)s - %(levelname)s - %(message)s\".",
+        "correct": false,
+        "s": 9.9
+      },
+      "rag": {
+        "answer": "La constante `BASIC_FORMAT` n'est pas définie directement dans les extraits fournis. Elle doit être définie ailleurs dans le module `logging`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "logging/__init__.py:2017-2043",
+          "logging/__init__.py:27-64",
+          "logging/config.py:86-94",
+          "logging/config.py:1-34"
+        ],
+        "s": 22.1,
+        "prompt_tokens": 1769
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-asyncio-limit",
+      "question": "Quelle est la limite par défaut (_DEFAULT_LIMIT) de la taille de tampon des flux asyncio (StreamReader) ?",
+      "gold": "asyncio/streams.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:81-115",
+            "asyncio/subprocess.py:206-217",
+            "asyncio/subprocess.py:218-229",
+            "html/entities.py:1715-1754"
+          ],
+          "ms": 20
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:584-614",
+            "asyncio/transports.py:316-337",
+            "asyncio/sslproto.py:171-199",
+            "asyncio/sslproto.py:149-176"
+          ],
+          "ms": 379
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:679-711",
+            "asyncio/subprocess.py:17-51",
+            "asyncio/transports.py:316-337",
+            "asyncio/subprocess.py:206-217"
+          ],
+          "ms": 352
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:679-711",
+            "encodings/charmap.py:49-59",
+            "asyncio/subprocess.py:17-51",
+            "asyncio/subprocess.py:206-217"
+          ],
+          "ms": 349
+        }
+      },
+      "closed": {
+        "answer": "La limite par défaut (`_DEFAULT_LIMIT`) de la taille de tampon des flux asyncio (`StreamReader`) est 64 kilo-octets (64 KB).",
+        "correct": true,
+        "s": 2.1
+      },
+      "rag": {
+        "answer": "La limite par défaut (`_DEFAULT_LIMIT`) de la taille de tampon des flux asyncio (StreamReader) est définie comme `-1`. Cela peut être déduit à partir du code source fourni dans l'extrait [S1] :\n\n```python\n427|     def __init__(self, limit=_DEFAULT_LIMIT, loop=None):\n```\n\nIci, `_DEFAULT_LIMIT` est utilisé comme valeur par défaut pour le paramètre `limit`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "asyncio/streams.py:423-462",
+          "asyncio/streams.py:679-711",
+          "encodings/charmap.py:49-59",
+          "asyncio/subprocess.py:17-51"
+        ],
+        "s": 24.7,
+        "prompt_tokens": 1896
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-re-maxcache",
+      "question": "Combien d'expressions régulières compilées le module re garde-t-il au maximum dans son cache principal (_MAXCACHE) ?",
+      "gold": "re/__init__.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "encodings/__init__.py:99-133",
+            "encodings/__init__.py:128-166",
+            "fnmatch.py:1-21",
+            "pdb.py:1309-1337",
+            "pydoc.py:1951-1975"
+          ],
+          "ms": 27
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "fnmatch.py:42-52",
+            "re/__init__.py:364-375",
+            "functools.py:555-587",
+            "re/__init__.py:332-369",
+            "functools.py:582-603"
+          ],
+          "ms": 657
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "re/__init__.py:332-369",
+            "re/__init__.py:376-392",
+            "linecache.py:172-209",
+            "encodings/__init__.py:99-133",
+            "fnmatch.py:42-52"
+          ],
+          "ms": 621
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "re/__init__.py:332-369",
+            "re/__init__.py:376-392",
+            "encodings/__init__.py:99-133",
+            "encodings/__init__.py:128-166",
+            "linecache.py:172-209"
+          ],
+          "ms": 687
+        }
+      },
+      "closed": {
+        "answer": "Le module `re` de Python limite le nombre d'expressions régulières compilées qu'il stocke en mémoire à 512. C'est défini par la constante `_MAXCACHE`.",
+        "correct": true,
+        "s": 10.9
+      },
+      "rag": {
+        "answer": "Le module `re` garde au maximum 50 expressions régulières compilées dans son cache principal, défini par la variable `_MAXCACHE`. Cela peut être déduit de l'extrait S1 : `364| if len(_cache) >= _MAXCACHE:`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "re/__init__.py:332-369",
+          "re/__init__.py:376-392",
+          "encodings/__init__.py:99-133",
+          "encodings/__init__.py:128-166"
+        ],
+        "s": 25.9,
+        "prompt_tokens": 2050
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-pickle-default",
+      "question": "Quel est le numéro du protocole pickle par défaut (DEFAULT_PROTOCOL) dans cette version de Python ?",
+      "gold": "pickle.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:458-489",
+            "pickletools.py:91-115",
+            "random.py:190-224",
+            "shelve.py:47-65"
+          ],
+          "ms": 66
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:434-463",
+            "pickletools.py:110-137",
+            "pickletools.py:91-115",
+            "pickle.py:35-70",
+            "xmlrpc/client.py:41-72"
+          ],
+          "ms": 448
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:434-463",
+            "pickle.py:35-70",
+            "pickletools.py:91-115",
+            "pickletools.py:72-96",
+            "random.py:190-224"
+          ],
+          "ms": 343
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:458-489",
+            "shelve.py:47-65",
+            "pickletools.py:91-115",
+            "pickletools.py:72-96"
+          ],
+          "ms": 778
+        }
+      },
+      "closed": {
+        "answer": "La version 3.8 de Python utilise le protocole pickle par défaut (DEFAULT_PROTOCOL) le numéro 4.",
+        "correct": false,
+        "s": 1.6
+      },
+      "rag": {
+        "answer": "Le numéro du protocole pickle par défaut (DEFAULT_PROTOCOL) est 5. Cela peut être déduit à partir de l'extrait [S1]:78-79, où on trouve :\n\n```python\nDEFAULT_PROTOCOL = 5\n```\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "pickle.py:35-70",
+          "pickle.py:458-489",
+          "shelve.py:47-65",
+          "pickletools.py:91-115"
+        ],
+        "s": 33.2,
+        "prompt_tokens": 1926
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-heaptype",
+      "question": "Dans les en-têtes C de CPython, quelle est la valeur du drapeau Py_TPFLAGS_HEAPTYPE ?",
+      "gold": "object.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "internal/pycore_object.h:818-827",
+            "internal/pycore_object.h:386-413",
+            "internal/pycore_slots_generated.h:355-389",
+            "internal/pycore_typeobject.h:60-99"
+          ],
+          "ms": 16
+        },
+        "vector": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "cpython/object.h:295-307",
+            "cpython/object.h:273-300",
+            "cpython/pyctype.h:14-39",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/pythonrun.h:61-80"
+          ],
+          "ms": 178
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/pythonrun.h:60-60",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/audit.h:1-8",
+            "cpython/object.h:295-307"
+          ],
+          "ms": 126
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/pythonrun.h:60-60",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/audit.h:1-8",
+            "cpython/object.h:295-307"
+          ],
+          "ms": 127
+        }
+      },
+      "closed": {
+        "answer": "La valeur du drapeau `Py_TPFLAGS_HEAPTYPE` dans les en-têtes C de CPython est 0x10000.",
+        "correct": false,
+        "s": 8.1
+      },
+      "rag": {
+        "answer": "La valeur du drapeau `Py_TPFLAGS_HEAPTYPE` est `1UL << 9`, qui correspond à `512` en décimal. Cette information est trouvée dans l'extrait [S1] : `#define Py_TPFLAGS_HEAPTYPE (1UL << 9)`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "object.h:482-512",
+          "cpython/pythonrun.h:60-60",
+          "cpython/weakrefobject.h:1-7",
+          "cpython/audit.h:1-8",
+          "cpython/object.h:295-307",
+          "internal/pycore_object.h:818-827"
+        ],
+        "s": 12.4,
+        "prompt_tokens": 1457
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-basetype",
+      "question": "Dans les en-têtes C de CPython, quelle est la valeur du drapeau Py_TPFLAGS_BASETYPE ?",
+      "gold": "object.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "Python.h:103-142",
+            "cpython/pthread_stubs.h:1-1",
+            "cpython/longintrepr.h:1-2",
+            "cpython/pydebug.h:1-2"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 5,
+          "top": [
+            "cpython/weakrefobject.h:1-7",
+            "cpython/pyfpe.h:1-15",
+            "cpython/pyctype.h:14-39",
+            "cpython/compile.h:23-50",
+            "object.h:482-512"
+          ],
+          "ms": 191
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/pythonrun.h:60-60",
+            "cpython/audit.h:1-8",
+            "cpython/genobject.h:1-16"
+          ],
+          "ms": 110
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/pythonrun.h:60-60",
+            "cpython/audit.h:1-8",
+            "cpython/genobject.h:1-16"
+          ],
+          "ms": 105
+        }
+      },
+      "closed": {
+        "answer": "La valeur du drapeau `Py_TPFLAGS_BASETYPE` dans les en-têtes C de CPython est `0x10000`.",
+        "correct": false,
+        "s": 2.2
+      },
+      "rag": {
+        "answer": "La valeur du drapeau `Py_TPFLAGS_BASETYPE` est `1UL << 10`, qui correspond à `1024` en décimal. Cette valeur est définie dans l'en-tête `object.h` à partir de la ligne 506.\n\n**Référence :**\nobject.h:506",
+        "correct": true,
+        "citations": [
+          "object.h:506"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "object.h:482-512",
+          "cpython/weakrefobject.h:1-7",
+          "cpython/pythonrun.h:60-60",
+          "cpython/audit.h:1-8",
+          "cpython/genobject.h:1-16",
+          "Python.h:103-142"
+        ],
+        "s": 9.9,
+        "prompt_tokens": 1816
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-vectorcall",
+      "question": "Dans quel fichier d'en-tête de CPython la macro PY_VECTORCALL_ARGUMENTS_OFFSET est-elle définie ?",
+      "gold": "abstract.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "abstract.h:320-352",
+            "cpython/abstract.h:49-85",
+            "cpython/abstract.h:1-36",
+            "cpython/unicodeobject.h:561-580"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "abstract.h:320-352",
+            "cpython/code.h:303-331",
+            "cpython/code.h:273-308",
+            "internal/pycore_call.h:102-141"
+          ],
+          "ms": 165
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "abstract.h:320-352",
+            "cpython/abstract.h:1-36",
+            "cpython/object.h:339-350",
+            "cpython/abstract.h:49-85"
+          ],
+          "ms": 100
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "abstract.h:320-352",
+            "cpython/abstract.h:1-36",
+            "cpython/abstract.h:49-85",
+            "cpython/object.h:339-350"
+          ],
+          "ms": 103
+        }
+      },
+      "closed": {
+        "answer": "La macro `PY_VECTORCALL_ARGUMENTS_OFFSET` est définie dans le fichier d'en-tête `Include/cpython/vectorcall.h`.",
+        "correct": false,
+        "s": 2.4
+      },
+      "rag": {
+        "answer": "abstract.h:286-325",
+        "correct": true,
+        "citations": [
+          "abstract.h:286"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "abstract.h:286-325",
+          "abstract.h:320-352",
+          "cpython/abstract.h:1-36",
+          "cpython/abstract.h:49-85"
+        ],
+        "s": 12.4,
+        "prompt_tokens": 2120
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-hashbits",
+      "question": "Combien de bits vaut PyHASH_BITS sur une plateforme 64 bits dans les en-têtes de CPython ?",
+      "gold": "cpython/pyhash.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/dictobject.h:1-41",
+            "cpython/compile.h:1-22",
+            "cpython/unicodeobject.h:27-34",
+            "cpython/unicodeobject.h:35-49"
+          ],
+          "ms": 12
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/longintrepr.h:3-32",
+            "internal/pycore_pyhash.h:36-75",
+            "pyport.h:110-116",
+            "pyhash.h:1-39"
+          ],
+          "ms": 216
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/longintrepr.h:27-46",
+            "cpython/dictobject.h:1-41",
+            "cpython/pystate.h:66-105",
+            "cpython/pyatomic_msc.h:1-17"
+          ],
+          "ms": 106
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/longintrepr.h:27-46",
+            "cpython/dictobject.h:1-41",
+            "cpython/pystate.h:66-105",
+            "cpython/pyatomic_msc.h:1-17"
+          ],
+          "ms": 111
+        }
+      },
+      "closed": {
+        "answer": "Sur une plateforme 64 bits, PyHASH_BITS est défini à 64 bits dans les en-têtes de CPython.",
+        "correct": false,
+        "s": 2.1
+      },
+      "rag": {
+        "answer": "`S1:13` : `#define PyHASH_BITS 61`\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "cpython/pyhash.h:1-26",
+          "cpython/longintrepr.h:27-46",
+          "cpython/dictobject.h:1-41",
+          "cpython/pystate.h:66-105"
+        ],
+        "s": 25.4,
+        "prompt_tokens": 2100
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-tuple-freelist",
+      "question": "Quelle est la taille maximale des tuples conservés dans la liste libre de CPython (PyTuple_MAXSAVESIZE) ?",
+      "gold": "internal/pycore_freelist_state.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:46-74",
+            "internal/pycore_freelist_state.h:1-35",
+            "internal/mimalloc/mimalloc/atomic.h:66-79",
+            "internal/mimalloc/mimalloc/atomic.h:262-281",
+            "internal/pycore_gc.h:281-307"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "cpython/pythread.h:1-12",
+            "cpython/unicodeobject.h:404-422",
+            "internal/pycore_optimizer.h:126-138",
+            "cpython/pyctype.h:14-39"
+          ],
+          "ms": 175
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "internal/pycore_freelist_state.h:46-74",
+            "tupleobject.h:1-27",
+            "cpython/unicodeobject.h:174-184",
+            "cpython/pythread.h:1-12"
+          ],
+          "ms": 122
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "internal/pycore_freelist_state.h:46-74",
+            "cpython/unicodeobject.h:174-184",
+            "cpython/pythread.h:1-12",
+            "cpython/unicodeobject.h:404-422"
+          ],
+          "ms": 123
+        }
+      },
+      "closed": {
+        "answer": "La taille maximale des tuples conservés dans la liste libre de CPython est 256.",
+        "correct": false,
+        "s": 6.2
+      },
+      "rag": {
+        "answer": "La taille maximale des tuples conservés dans la liste libre de CPython est de 20.\n\n**Référence :**\n[S1]:11\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "internal/pycore_freelist_state.h:1-35",
+          "internal/pycore_freelist_state.h:46-74",
+          "cpython/unicodeobject.h:174-184",
+          "cpython/pythread.h:1-12",
+          "cpython/unicodeobject.h:404-422",
+          "cpython/pyctype.h:14-39"
+        ],
+        "s": 22.1,
+        "prompt_tokens": 2196
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-ssize-max",
+      "question": "Comment la macro PY_SSIZE_T_MAX est-elle définie dans pyport.h ?",
+      "gold": "pyport.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:223-233",
+            "pymem.h:63-72",
+            "cpython/object.h:339-350",
+            "internal/pycore_fileutils.h:44-63"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:159-198",
+            "pyport.h:1-36",
+            "internal/pycore_long.h:29-41",
+            "cpython/longintrepr.h:27-46",
+            "internal/pycore_long.h:42-58"
+          ],
+          "ms": 227
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:1-36",
+            "cpython/object.h:339-350",
+            "internal/pycore_long.h:29-41",
+            "cpython/longintrepr.h:27-46"
+          ],
+          "ms": 98
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:1-36",
+            "cpython/longintrepr.h:3-32",
+            "pymem.h:63-72",
+            "internal/pycore_fileutils.h:44-63"
+          ],
+          "ms": 101
+        }
+      },
+      "closed": {
+        "answer": "La macro `PY_SSIZE_T_MAX` est définie comme suit dans `pyport.h` :\n\n```c\n#define PY_SSIZE_T_MAX ((ssize_t)((size_t)-1 >> 1))\n```\n\nCela définit la valeur maximale pour un type `ssize_t`, qui est généralement utilisé pour représenter des tailles et des index négatifs en Python.",
+        "correct": false,
+        "s": 8.2
+      },
+      "rag": {
+        "answer": "PY_SSIZE_T_MAX est défini dans le fichier pyport.h, ligne 140. L'extrait de code indique :\n\n```c\n#   define PY_SSIZE_T_MAX INTPTR_MAX\n```\n\nCela signifie que PY_SSIZE_T_MAX est égal à la valeur maximale d'un type Py_intptr_t, qui est défini précédemment dans le même fichier.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "pyport.h:117-151",
+          "pyport.h:1-36",
+          "cpython/longintrepr.h:3-32",
+          "pymem.h:63-72",
+          "internal/pycore_fileutils.h:44-63"
+        ],
+        "s": 39.5,
+        "prompt_tokens": 2172
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-ping-desc",
+      "question": "Dans le code source de npm, quelle est la description (static description) de la commande npm ping ?",
+      "gold": "commands/ping.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:1-29",
+            "commands/edit.js:30-64",
+            "commands/doctor.js:97-136"
+          ],
+          "ms": 15
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:1-29",
+            "npm.js:16-52",
+            "commands/root.js:1-14"
+          ],
+          "ms": 163
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:1-29",
+            "commands/stars.js:1-39",
+            "commands/edit.js:30-64"
+          ],
+          "ms": 38
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:1-29",
+            "commands/stars.js:1-39",
+            "commands/edit.js:30-64"
+          ],
+          "ms": 35
+        }
+      },
+      "closed": {
+        "answer": "La description de la commande `npm ping` dans le code source de npm est :\n\n```\n\"ping\": \"Check connectivity to the registry\"\n```",
+        "correct": false,
+        "s": 2.6
+      },
+      "rag": {
+        "answer": "La description de la commande `npm ping` est \"Ping npm registry\". Cette affirmation est soutenue par l'extrait suivant :\n\n[S1] commands/ping.js:7-8\n\n```javascript\nstatic description = 'Ping npm registry'\n```",
+        "correct": true,
+        "citations": [
+          "commands/ping.js:7"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "commands/ping.js:1-30",
+          "utils/ping.js:1-6",
+          "commands/doctor.js:1-29",
+          "commands/stars.js:1-39",
+          "commands/edit.js:30-64"
+        ],
+        "s": 13.5,
+        "prompt_tokens": 1973
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-doctor-desc",
+      "question": "Dans le code source de npm, quelle est la description de la commande npm doctor ?",
+      "gold": "commands/doctor.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:131-170",
+            "commands/doctor.js:199-238",
+            "utils/resolve-allow-scripts.js:168-181",
+            "commands/fund.js:188-215",
+            "utils/resolve-allow-scripts.js:94-106"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:1-29",
+            "npm.js:16-52",
+            "trust-cmd.js:1-17",
+            "commands/publish.js:8-18",
+            "commands/star.js:1-6"
+          ],
+          "ms": 130
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:1-29",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:335-343",
+            "npm.js:16-52",
+            "trust-cmd.js:1-17"
+          ],
+          "ms": 40
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:1-29",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:335-343",
+            "npm.js:16-52",
+            "trust-cmd.js:1-17"
+          ],
+          "ms": 37
+        }
+      },
+      "closed": {
+        "answer": "La commande `npm doctor` est utilisée pour vérifier l'état de votre environnement Node.js et npm, et d'identifier les problèmes potentiels qui pourraient affecter les installations et les scripts npm. Elle fournit un rapport détaillé sur les configurations et les dépendances qui pourraient nécessiter une attention particulière.",
+        "correct": false,
+        "s": 5.1
+      },
+      "rag": {
+        "answer": "La commande `npm doctor` n'est pas explicitement décrite dans les extraits fournis. Cependant, on peut inférer qu'elle vérifie l'état du système et des configurations npm en utilisant le module `Doctor` qui est exporté à la fin de `commands/doctor.js`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "commands/doctor.js:1-29",
+          "utils/ping.js:1-6",
+          "commands/doctor.js:335-343",
+          "npm.js:16-52",
+          "trust-cmd.js:1-17",
+          "commands/publish.js:8-18"
+        ],
+        "s": 13.9,
+        "prompt_tokens": 1846
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-format-bytes",
+      "question": "Dans npm, à partir de combien d'octets la fonction formatBytes affiche-t-elle des kB, et avec combien de décimales ?",
+      "gold": "utils/format-bytes.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "utils/tar.js:1-9",
+            "utils/format-bytes.js:1-29",
+            "commands/view.js:1-17",
+            "utils/tar.js:37-49",
+            "commands/view.js:288-327"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "utils/npm-usage.js:1-40",
+            "utils/format.js:1-18",
+            "npm.js:16-52",
+            "npm.js:139-156",
+            "utils/npm-usage.js:41-59"
+          ],
+          "ms": 140
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "utils/npm-usage.js:1-40",
+            "utils/format-bytes.js:1-29",
+            "utils/tar.js:1-9",
+            "utils/format.js:1-18",
+            "commands/view.js:1-17"
+          ],
+          "ms": 42
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/format-bytes.js:1-29",
+            "utils/tar.js:1-9",
+            "commands/view.js:1-17",
+            "utils/tar.js:37-49",
+            "commands/view.js:288-327"
+          ],
+          "ms": 38
+        }
+      },
+      "closed": {
+        "answer": "La fonction `formatBytes` dans npm affiche des kilo-octets (kB) dès qu'il y a plus de 1024 octets. Elle utilise généralement une précision de deux décimales pour les nombres affichés.",
+        "correct": false,
+        "s": 3.9
+      },
+      "rag": {
+        "answer": "La fonction `formatBytes` affiche des kB pour les valeurs supérieures ou égales à 1000 octets et utilise un chiffre après la virgule. Cela est défini dans l'extrait [S1] à partir de la ligne 15 :\n\n```javascript\nif (bytes < 999950) {\n  // kB\n  return `${(bytes / 1000).toFixed(1)}${spacer}kB`\n}\n```\n\nCette condition vérifie si le nombre d'octets est inférieur à 999950, et si c'est le cas, elle retourne la taille formatée en kilo-octets avec un chiffre après la virgule.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "utils/format-bytes.js:1-29",
+          "utils/tar.js:1-9",
+          "commands/view.js:1-17",
+          "utils/tar.js:37-49",
+          "commands/view.js:288-327",
+          "utils/npm-usage.js:1-40"
+        ],
+        "s": 20.4,
+        "prompt_tokens": 2176
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-did-you-mean",
+      "question": "Quel critère npm utilise-t-il pour suggérer une commande proche lorsqu'on se trompe (did-you-mean) ?",
+      "gold": "utils/did-you-mean.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:1-8",
+            "utils/did-you-mean.js:9-33",
+            "commands/run.js:75-114",
+            "commands/run.js:109-148",
+            "utils/error-message.js:382-421"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "npm.js:139-156",
+            "utils/did-you-mean.js:1-8",
+            "npm.js:206-238",
+            "utils/npm-usage.js:1-40"
+          ],
+          "ms": 205
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "utils/did-you-mean.js:1-8",
+            "npm.js:139-156",
+            "commands/run.js:75-114",
+            "commands/run.js:109-148"
+          ],
+          "ms": 48
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "utils/did-you-mean.js:1-8",
+            "npm.js:139-156",
+            "commands/run.js:75-114",
+            "commands/run.js:109-148"
+          ],
+          "ms": 48
+        }
+      },
+      "closed": {
+        "answer": "npm utilise un algorithme basé sur la distance de Levenshtein pour déterminer les commandes similaires. Cette mesure compte le nombre d'opérations nécessaires (insérions, suppressions, substitutions) pour transformer une chaîne en une autre. npm compare cette distance entre la commande entrée et toutes les commandes disponibles, puis suggère celles avec la plus petite distance.",
+        "correct": false,
+        "s": 4.7
+      },
+      "rag": {
+        "answer": "npm utilise le critère suivant pour suggérer une commande proche lorsqu'on se trompe :\n\n- Il compare la distance de Levenshtein entre la commande saisie (`scmd`) et les commandes disponibles.\n- La condition `distance(scmd, cmd) < scmd.length * 0.4` est utilisée pour déterminer si deux commandes sont considérées comme proches.\n\nCela signifie que npm suggère une commande si la distance de Levenshtein entre la commande saisie et la commande disponible est inférieure à 40% de la longueur de la commande saisie.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "utils/did-you-mean.js:9-33",
+          "utils/did-you-mean.js:1-8",
+          "npm.js:139-156",
+          "commands/run.js:75-114",
+          "commands/run.js:109-148"
+        ],
+        "s": 47.7,
+        "prompt_tokens": 2074
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-log-max",
+      "question": "Combien de messages de log npm écrit-il au maximum par fichier de log par défaut (maxLogsPerFile) ?",
+      "gold": "utils/log-file.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/explain-dep.js:37-46",
+            "utils/explain-dep.js:47-77",
+            "utils/log-file.js:146-175",
+            "utils/error-message.js:6-45"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "npm.js:139-156",
+            "npm.js:326-365",
+            "utils/npm-usage.js:1-40",
+            "utils/format.js:1-18",
+            "utils/error-message.js:236-275"
+          ],
+          "ms": 119
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/log-file.js:237-247",
+            "commands/logout.js:1-5",
+            "utils/error-message.js:1-5",
+            "commands/stage/approve.js:1-6"
+          ],
+          "ms": 42
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/log-file.js:237-247",
+            "commands/logout.js:1-5",
+            "utils/error-message.js:1-5",
+            "commands/stage/approve.js:1-6"
+          ],
+          "ms": 41
+        }
+      },
+      "closed": {
+        "answer": "Le paramètre `maxLogsPerFile` dans npm est utilisé pour définir le nombre maximal de journaux à conserver pour chaque package. Par défaut, npm conserve un seul fichier de journal par package, donc la réponse est 1. Cependant, si vous configurez explicitement `maxLogsPerFile` à une valeur supérieure à 1, npm générera autant de fichiers de journaux que cette valeur indique pour chaque package.",
+        "correct": false,
+        "s": 6.4
+      },
+      "rag": {
+        "answer": "Le nombre maximal de messages de log npm écrits par fichier de log par défaut est de 50_000. Cela peut être déduit de l'extrait suivant :\n\n[S1] utils/log-file.js:32-36\n\n```javascript\nconstructor ({\n  maxLogsPerFile = 50_000,\n  maxFilesPerProcess = 5,\n} = {}) {\n  this.#MAX_LOGS_PER_FILE = maxLogsPerFile\n  this.#MAX_FILES_PER_PROCESS = maxFilesPerProcess\n  this.on()\n}\n```\n\nIci, la valeur par défaut de `maxLogsPerFile` est définie à 50_000.",
+        "correct": true,
+        "citations": [
+          "utils/log-file.js:32"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "utils/log-file.js:10-49",
+          "utils/log-file.js:237-247",
+          "commands/logout.js:1-5",
+          "utils/error-message.js:1-5",
+          "commands/stage/approve.js:1-6",
+          "commands/stage/reject.js:1-6"
+        ],
+        "s": 14.9,
+        "prompt_tokens": 1256
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-doctor-params",
+      "question": "Quels paramètres (static params) accepte la commande npm doctor ?",
+      "gold": "commands/doctor.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/stage/publish.js:1-13",
+            "base-cmd.js:5-42",
+            "commands/fund.js:18-57"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:1-29",
+            "npm.js:16-52",
+            "utils/ping.js:1-6",
+            "utils/allow-scripts-cmd.js:15-20"
+          ],
+          "ms": 164
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/fund.js:18-57",
+            "commands/root.js:1-14",
+            "commands/set.js:1-24"
+          ],
+          "ms": 44
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/fund.js:18-57",
+            "commands/root.js:1-14",
+            "commands/set.js:1-24"
+          ],
+          "ms": 39
+        }
+      },
+      "closed": {
+        "answer": "La commande `npm doctor` ne prend pas d'arguments ou de paramètres spécifiques. Elle s'exécute sans options et vérifie l'état de votre environnement Node.js et npm pour identifier les problèmes potentiels.",
+        "correct": false,
+        "s": 3.1
+      },
+      "rag": {
+        "answer": "La commande `npm doctor` accepte le paramètre suivant :\n\n- `registry`\n\nCela peut être déduit de l'extrait de code suivant :\n```javascript\nstatic params = ['registry']\n```\nCette ligne est située à la ligne 100 du fichier `commands/doctor.js`.\n\n⚠ Réponse sans citation `chemin:ligne` : à vérifier dans les sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "commands/doctor.js:97-136",
+          "commands/doctor.js:335-343",
+          "commands/fund.js:18-57",
+          "commands/root.js:1-14",
+          "commands/set.js:1-24",
+          "commands/prefix.js:1-14"
+        ],
+        "s": 30.6,
+        "prompt_tokens": 1990
+      }
+    }
+  ]
+}

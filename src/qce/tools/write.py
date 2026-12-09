@@ -45,6 +45,8 @@ class Proposal:
 
 
 def unified_diff(rel: str, before: bytes | None, after: bytes | None) -> str:
+    if before is None and after == b"":
+        return f"--- /dev/null\n+++ b/{rel}\n(fichier vide, 0 octet)\n"
     a = before.decode("utf-8", "replace").splitlines(keepends=True) if before is not None else []
     b = after.decode("utf-8", "replace").splitlines(keepends=True) if after is not None else []
     lines = list(difflib.unified_diff(a, b, fromfile="/dev/null" if before is None else f"a/{rel}",

@@ -201,7 +201,16 @@ def cmd_agent(args: argparse.Namespace) -> int:
 
         memory = MemoryStore(ws.root)
         n = len(memory.list(limit=100_000))
-        print(f"Mémoire du projet : {n} souvenir(s) — l'agent peut proposer d'en ajouter (validation requise) ; --no-memory pour désactiver\n")
+        print(f"Mémoire du projet : {n} souvenir(s) — l'agent peut proposer d'en ajouter (validation requise) ; --no-memory pour désactiver")
+    from .rag import RagIndex
+
+    rag = RagIndex(ws, embedder=c.embed)
+    if rag.stats()["chunks"] == 0:
+        rag.close()
+        rag = None
+        print("Index RAG : absent (bin/qce index build --workspace … pour activer codebase_search)\n")
+    else:
+        print(f"Index RAG : {rag.stats()['chunks']} morceaux — outil codebase_search disponible\n")
     agent: ReadOnlyAgent
     if args.edit:
         from .tools.executor import Executor
@@ -211,12 +220,12 @@ def cmd_agent(args: argparse.Namespace) -> int:
                           audit=audit, temperature=args.temperature, seed=args.seed, store=store,
                           executor=Executor(ws, store=store) if args.commands else None,
                           command_approver=_interactive_command_approver if args.commands else None,
-                          memory=memory, memory_approver=_interactive_memory_approver if memory else None)
+                          memory=memory, memory_approver=_interactive_memory_approver if memory else None, rag=rag)
         print(f"Session de changements : {agent.store.session}\n")
     else:
         agent = ReadOnlyAgent(c, ws, approver=ask if args.ask else None, on_event=lambda e: print(e.line(), flush=True),
                               audit=audit, temperature=args.temperature, seed=args.seed, memory=memory,
-                              memory_approver=_interactive_memory_approver if memory else None)
+                              memory_approver=_interactive_memory_approver if memory else None, rag=rag)
     t0 = time.perf_counter()
     res = agent.run(question)
     print("\n" + res.answer)
@@ -360,6 +369,71 @@ def cmd_memory(args: argparse.Namespace) -> int:
         return 2
     finally:
         store.close()
+    return 0
+
+
+def _rag_index(args: argparse.Namespace, need_client: bool = True) -> tuple[Any, Any]:
+    from .permissions import Workspace
+    from .rag import RagIndex
+
+    c = _client(args) if need_client else None
+    ws = Workspace(Path(args.workspace).expanduser())
+    return RagIndex(ws, embedder=c.embed if c else None, exclude=getattr(args, "exclude", None) or []), c
+
+
+def cmd_index(args: argparse.Namespace) -> int:
+    building = args.index_cmd in {"build", "update"}
+    idx, _ = _rag_index(args, need_client=building and not args.lexical_only)
+    try:
+        if args.index_cmd in {"build", "update"}:
+            print(f"Indexation de {idx.ws.root} (fichiers autorisés seulement ; secrets masqués) → {idx.path}")
+            st = idx.update(progress=lambda m: print("  " + m, flush=True), embed=not args.lexical_only)
+            print(f"{st.files_indexed} fichier(s) indexé(s), {st.files_unchanged} inchangé(s), {st.files_removed} retiré(s), "
+                  f"{st.files_skipped} ignoré(s) ; {st.chunks_added} morceaux ; {st.secrets_masked} secret(s) masqué(s) ; "
+                  f"{st.injections_flagged} passage(s) d'aspect injonctif signalé(s) ; {st.duration_s:.1f} s")
+        elif args.index_cmd == "status":
+            for k, v in idx.stats().items():
+                print(f"{k:<18} {v}")
+        elif args.index_cmd == "clear":
+            if not args.yes and not _confirm(f"Effacer l'index de {idx.ws.root} ?"):
+                return 1
+            idx.clear()
+            print("Index effacé.")
+    finally:
+        idx.close()
+    return 0
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    idx, _ = _rag_index(args, need_client=args.mode != "lexical")
+    try:
+        for i, h in enumerate(idx.search(args.query, k=args.k, mode=args.mode), 1):
+            first = next((ln for ln in h.text.splitlines() if ln.strip()), "")[:100]
+            print(f"{i}. {h.cite}  ({h.lang}{', ' + h.symbol if h.symbol else ''})  score={h.score:.4f}"
+                  f"{'  ⚠ injonctif' if h.injection else ''}\n     {first}")
+    finally:
+        idx.close()
+    return 0
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    from .rag import ask
+
+    idx, c = _rag_index(args)
+    try:
+        if not args.no_rag and idx.stats()["chunks"] == 0:
+            print("Index vide : lance d'abord « bin/qce index build --workspace … ».", file=sys.stderr)
+            return 2
+        a = ask(c, None if args.no_rag else idx, args.question, k=args.k)
+        print(a.answer)
+        if a.sources:
+            print("\nSources consultées :")
+            for i, h in enumerate(a.sources, 1):
+                print(f"  [S{i}] {h.cite}")
+        print(f"\n[{a.prompt_tokens}+{a.completion_tokens} tokens, recherche {a.retrieval_s:.2f} s, "
+              f"génération {a.generation_s:.1f} s]", file=sys.stderr)
+    finally:
+        idx.close()
     return 0
 
 
@@ -530,6 +604,27 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("--edit", action="store_true", help="mode édition : propose des écritures, chacune validée par toi")
     ag.add_argument("--no-memory", action="store_true", help="n'utilise pas la mémoire persistante du projet")
     ag.add_argument("--commands", action="store_true", help="avec --edit : autorise run_command (bac à sable, validation si risque)")
+    ix = sub.add_parser("index", help="index RAG local du projet (build | update | status | clear)")
+    isub = ix.add_subparsers(dest="index_cmd", required=True)
+    ixws = argparse.ArgumentParser(add_help=False)
+    ixws.add_argument("--workspace", default=".")
+    ixws.add_argument("--exclude", action="append", help="motif glob supplémentaire à ignorer (répétable)")
+    for name, h in (("build", "construit l'index (incrémental)"), ("update", "met à jour l'index (incrémental)")):
+        b = isub.add_parser(name, parents=[ixws, common], help=h)
+        b.add_argument("--lexical-only", action="store_true", help="sans embeddings (recherche lexicale seulement)")
+    isub.add_parser("status", parents=[ixws], help="statistiques de l'index")
+    icl = isub.add_parser("clear", parents=[ixws], help="efface l'index")
+    icl.add_argument("--yes", action="store_true")
+    se = sub.add_parser("search", parents=[common], help="recherche dans l'index (hybride par défaut)")
+    se.add_argument("query")
+    se.add_argument("--workspace", default=".")
+    se.add_argument("--k", type=int, default=8)
+    se.add_argument("--mode", choices=["hybrid", "lexical", "vector"], default="hybrid")
+    ak = sub.add_parser("ask", parents=[common], help="question sur le code, réponse sourcée (RAG)")
+    ak.add_argument("question")
+    ak.add_argument("--workspace", default=".")
+    ak.add_argument("--k", type=int, default=6)
+    ak.add_argument("--no-rag", action="store_true", help="répond sans index (comparaison)")
     me = sub.add_parser("memory", help="mémoire persistante du projet (consulter, éditer, exporter, effacer)")
     msub = me.add_subparsers(dest="memory_cmd", required=True)
     wsarg = argparse.ArgumentParser(add_help=False)
@@ -636,7 +731,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix, "memory": cmd_memory}[args.cmd]
+    handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix, "memory": cmd_memory, "index": cmd_index,
+               "search": cmd_search, "ask": cmd_ask}[args.cmd]
     try:
         return handler(args)
     except LMStudioError as e:
