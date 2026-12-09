@@ -1,4 +1,4 @@
-"""Journalisation : fichier rotatif `logs/qce.log` (métadonnées seulement) + stderr."""
+"""Logging: rotating `logs/qce.log` file (metadata only) + stderr."""
 from __future__ import annotations
 
 import logging
@@ -10,7 +10,7 @@ _SECRET_RE = re.compile(r"(Bearer\s+|api[_-]?(?:key|token)\s*[=:]\s*)\S+", re.IG
 
 
 class RedactFilter(logging.Filter):
-    """Filet de sécurité : masque tout jeton qui finirait par erreur dans un message de log."""
+    """Safety net: masks any token that ends up in a log message by mistake."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         msg = record.getMessage()

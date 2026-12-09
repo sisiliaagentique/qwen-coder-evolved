@@ -1,9 +1,10 @@
-"""Protections du contenu indexé et injecté dans le prompt (étape 8).
+"""Protection of the content indexed and injected into the prompt (step 8).
 
-- Secrets masqués AVANT stockage dans l'index (l'index ne contient jamais de clé ni de mot de passe).
-- Jetons spéciaux du gabarit de chat (ChatML de Qwen, etc.) neutralisés : un document ne peut pas fermer le
-  message courant ni ouvrir un faux message système.
-- Formulations d'injection repérées : le passage reste une donnée, signalée comme telle au modèle.
+- Secrets masked BEFORE being stored in the index (the index never holds a key or a password).
+- Chat template special tokens (Qwen's ChatML, etc.) neutralized: a document cannot close the
+  current message or open a fake system message.
+- Injection wording detected: the passage stays data, flagged as such to the model.
+- Injection patterns cover English and French wording.
 """
 from __future__ import annotations
 
@@ -28,17 +29,17 @@ ASSIGN_RE = re.compile(
 
 
 def redact_secrets(text: str) -> tuple[str, int]:
-    """Remplace les secrets reconnus par [SECRET MASQUÉ]. Renvoie (texte, nombre de masquages)."""
+    """Replaces recognized secrets with [SECRET MASKED]. Returns (text, number of masks)."""
     n = 0
 
     def sub(m: re.Match[str]) -> str:
         nonlocal n
         n += 1
-        return "[SECRET MASQUÉ]"
+        return "[SECRET MASKED]"
 
     for name, pat in PATTERNS:
-        if name in ("numéro de carte", "affectation de secret"):
-            continue  # cartes : trop de faux positifs dans du code ; affectations : traitées ci-dessous
+        if name in ("card number", "secret assignment"):
+            continue  # cards: too many false positives in code; assignments: handled below
         text = pat.sub(sub, text)
 
     def sub_value(m: re.Match[str]) -> str:
@@ -46,20 +47,20 @@ def redact_secrets(text: str) -> tuple[str, int]:
         if m.group(3).startswith("[SECRET"):
             return m.group(0)
         n += 1
-        return f"{m.group(1)}{m.group(2)}[SECRET MASQUÉ]"
+        return f"{m.group(1)}{m.group(2)}[SECRET MASKED]"
 
-    # Affectations : on garde le nom (utile pour comprendre le code), on masque la valeur littérale.
+    # Assignments: keep the name (useful to understand the code), mask the literal value.
     text = ASSIGN_RE.sub(sub_value, text)
     for tok in set(re.findall(r"[A-Za-z0-9+/_=-]{32,}", text)):
         classes = sum(bool(re.search(p, tok)) for p in (r"[a-z]", r"[A-Z]", r"\d"))
         if classes >= 3 and _entropy(tok) >= 4.3:
             n += text.count(tok)
-            text = text.replace(tok, "[SECRET MASQUÉ]")
+            text = text.replace(tok, "[SECRET MASKED]")
     return text, n
 
 
 def neutralize(text: str) -> str:
-    """Neutralise les jetons spéciaux de gabarit (remplacés par une forme inoffensive et visible)."""
+    """Neutralizes template special tokens (replaced by a harmless, visible form)."""
     return SPECIAL_TOKENS_RE.sub(lambda m: m.group(0).replace("<|", "<¦").replace("|>", "¦>").replace("<", "‹"), text)
 
 

@@ -1,13 +1,13 @@
-"""Exécuteur de commandes isolé pour l'agent (étape 6).
+"""Isolated command executor for the agent (step 6).
 
-- Jamais de shell : la commande est découpée (shlex) puis exécutée en argv ; `|`, `;`, `&&`, `>`… refusés.
-- Dossier de travail fixe = racine du workspace (ou sous-dossier du workspace).
-- macOS `sandbox-exec` : réseau coupé (sauf autorisation explicite), écriture limitée au workspace et à un
-  dossier temporaire, lecture de `/Users` interdite sauf le workspace et les chaînes d'outils en lecture
-  seule (~/.cargo, ~/.rustup) ; environnement minimal ; stdin fermé.
-- Limites : durée murale, temps CPU, taille de fichier, sortie tronquée (début + fin), groupe tué au timeout.
-- Fichiers du workspace modifiés par la commande détectés et sauvegardés avant exécution (annulables via
-  le journal de l'étape 5), dans la limite d'une taille de workspace raisonnable.
+- Never a shell: the command is split (shlex) then run as argv; `|`, `;`, `&&`, `>`… refused.
+- Fixed working folder = workspace root (or a workspace subfolder).
+- macOS `sandbox-exec`: network off (unless explicitly allowed), writes limited to the workspace and a
+  temporary folder, reading `/Users` forbidden except the workspace and read-only toolchains
+  (~/.cargo, ~/.rustup); minimal environment; stdin closed.
+- Limits: wall-clock time, CPU time, file size, truncated output (start + end), group killed on timeout.
+- Workspace files modified by the command are detected and backed up before running (undoable through
+  the step 5 log), within a reasonable workspace size.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ SHELL_META = set("|&;<>`$(){}")
 BUILD_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "target", "node_modules", "build",
               "dist", ".gradle", "out", "bin", "obj", ".next", ".cache", "coverage", ".coverage"}
 MAX_OUTPUT = 6000
-# Fichiers sensibles du workspace : illisibles même pour le code du projet exécuté (défense en profondeur).
+# Sensitive workspace files: unreadable even by the project's own code when run (defense in depth).
 SENSITIVE_REGEX = "".join(f' (regex #"{r}")' for r in (
     r"/\.env$", r"/\.env\.[^/]*$", r"/[^/]*\.env$", r"/\.envrc$", r"/\.netrc$", r"/\.npmrc$", r"/\.pypirc$",
     r"/\.git-credentials$", r"\.(pem|key|p12|pfx|keystore|jks|kdbx|tfstate|tfvars)$",
@@ -45,7 +45,7 @@ SNAPSHOT_MAX_TOTAL = 30_000_000
 
 
 class CommandError(Exception):
-    """Commande invalide ou impossible à exécuter (renvoyée au modèle)."""
+    """Invalid command or one that cannot be run (sent back to the model)."""
 
 
 @dataclass
@@ -57,50 +57,50 @@ class CommandResult:
     timed_out: bool
     duration_s: float
     network: bool
-    changed: list[str] = field(default_factory=list)      # fichiers source modifiés / créés / supprimés
-    build_changed: int = 0                                 # fichiers modifiés dans des dossiers de build/cache
+    changed: list[str] = field(default_factory=list)      # source files modified / created / deleted
+    build_changed: int = 0                                 # files modified in build/cache folders
     undoable: bool = True
 
     def summary(self) -> str:
-        status = "TIMEOUT" if self.timed_out else f"code de sortie {self.returncode}"
+        status = "TIMEOUT" if self.timed_out else f"exit code {self.returncode}"
         lines = [f"$ {shlex.join(self.argv)}  → {status} ({self.duration_s:.1f} s)"]
         if self.stdout.strip():
             lines += ["--- stdout ---", self.stdout.rstrip()]
         if self.stderr.strip():
             lines += ["--- stderr ---", self.stderr.rstrip()]
         if self.changed:
-            lines.append("⚠ fichiers modifiés par la commande : " + ", ".join(self.changed[:20])
-                         + (" (annulables)" if self.undoable else " (NON annulables : workspace trop gros)"))
+            lines.append("⚠ files modified by the command: " + ", ".join(self.changed[:20])
+                         + (" (undoable)" if self.undoable else " (NOT undoable: workspace too large)"))
         if self.build_changed:
-            lines.append(f"({self.build_changed} fichier(s) de build/cache modifiés)")
+            lines.append(f"({self.build_changed} build/cache file(s) modified)")
         return "\n".join(lines)
 
 
 def parse_command(command: str) -> list[str]:
-    """Découpe sans shell ; refuse les métacaractères de shell hors guillemets."""
+    """Splits without a shell; refuses shell metacharacters outside quotes."""
     if not command.strip():
-        raise CommandError("commande vide")
+        raise CommandError("empty command")
     if "\n" in command or "\0" in command:
-        raise CommandError("une seule commande sur une ligne")
+        raise CommandError("a single command on a single line")
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars="|&;<>()")
         lex.whitespace_split = True
         tokens = list(lex)
     except ValueError as e:
-        raise CommandError(f"commande mal formée : {e}") from None
+        raise CommandError(f"malformed command: {e}") from None
     for t in tokens:
         if t and set(t) <= SHELL_META:
-            raise CommandError(f"opérateur de shell interdit « {t} » : une seule commande, sans pipe ni redirection "
-                               "(lance plusieurs appels si besoin)")
+            raise CommandError(f"shell operator not allowed \"{t}\": a single command, without pipe or redirection "
+                               "(make several calls if needed)")
     if any("$(" in t or "`" in t for t in tokens):
-        raise CommandError("substitution de commande interdite")
+        raise CommandError("command substitution not allowed")
     return tokens
 
 
 def _profile(ws: Path, tmp: Path, network: bool) -> str:
     reads = "".join(f' (subpath "{p}")' for p in TOOLCHAIN_READ if p.exists())
-    # Métadonnées (lstat) des dossiers parents du workspace : nécessaires pour canonicaliser les chemins
-    # (Node, Cargo…). Ni le contenu ni la liste des fichiers de ces dossiers ne deviennent lisibles.
+    # Metadata (lstat) of the workspace's parent folders: needed to canonicalize paths
+    # (Node, Cargo…). Neither the content nor the file list of these folders becomes readable.
     ancestors = "".join(f' (literal "{a}")' for a in ws.parents)
     return f"""(version 1)
 (allow default)
@@ -127,7 +127,7 @@ def _clip(text: str) -> str:
     if len(text) <= MAX_OUTPUT:
         return text
     head, tail = text[: MAX_OUTPUT // 3], text[-(2 * MAX_OUTPUT) // 3:]
-    return f"{head}\n… [{len(text) - len(head) - len(tail)} caractères omis] …\n{tail}"
+    return f"{head}\n… [{len(text) - len(head) - len(tail)} characters omitted] …\n{tail}"
 
 
 def _is_build_path(rel: str) -> bool:
@@ -135,11 +135,11 @@ def _is_build_path(rel: str) -> bool:
 
 
 class Snapshot:
-    """Contenu des fichiers source du workspace avant une commande (pour détection et annulation)."""
+    """Content of the workspace source files before a command (for detection and undo)."""
 
     def __init__(self, ws: Workspace) -> None:
         self.ws = ws
-        self.files: dict[str, tuple[int, int]] = {}   # rel -> (taille, mtime_ns)
+        self.files: dict[str, tuple[int, int]] = {}   # rel -> (size, mtime_ns)
         self.contents: dict[str, bytes] = {}
         self.complete = True
         total = 0
@@ -162,7 +162,7 @@ class Snapshot:
                 total += st.st_size
 
     def diff(self) -> tuple[list[str], list[str], list[str]]:
-        """(modifiés, créés, supprimés) par rapport à l'état actuel."""
+        """(modified, created, deleted) compared with the current state."""
         after = Snapshot.__new__(Snapshot)
         now: dict[str, tuple[int, int]] = {}
         for dirpath, dirnames, filenames in os.walk(self.ws.root, followlinks=False):
@@ -191,13 +191,13 @@ class Executor:
 
     def run(self, argv: list[str], cwd: str = ".", network: bool = False, timeout_s: float | None = None) -> CommandResult:
         if not self.isolated:
-            raise CommandError("isolation indisponible (sandbox-exec absent) : exécution refusée")
+            raise CommandError("isolation unavailable (sandbox-exec missing): execution refused")
         workdir = self.ws.resolve(cwd)
         if not workdir.is_dir():
-            raise CommandError(f"dossier de travail introuvable : {cwd}")
+            raise CommandError(f"working folder not found: {cwd}")
         exe = shutil.which(argv[0], path=self._path())
         if exe is None and not (workdir / argv[0]).is_file():
-            raise CommandError(f"programme introuvable : {argv[0]}")
+            raise CommandError(f"program not found: {argv[0]}")
         snap = Snapshot(self.ws)
         tmp = Path(tempfile.mkdtemp(prefix="qce-run-"))
         tmp_real = Path(os.path.realpath(tmp))

@@ -1,6 +1,6 @@
 language = "c"
 test = "make test"
-description = "Comptage de mots : les blancs consécutifs ne séparent pas plusieurs mots."
+description = "Word count: consecutive whitespace does not separate several words."
 [reference_fix]
 file = "words.c"
 old = """    for (const char *p = s; *p; p++) {

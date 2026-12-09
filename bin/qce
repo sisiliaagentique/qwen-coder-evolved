@@ -1,4 +1,4 @@
 #!/bin/sh
-# Lanceur sans installation : aucune dépendance hors bibliothèque standard Python.
+# Launcher with no install: no dependency beyond the Python standard library.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m qce "$@"

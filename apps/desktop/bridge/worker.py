@@ -1,11 +1,11 @@
 """Protocol v1 between the desktop process and the QCE engine.
 
-Lecture seule par défaut. Mode édition (`op: "agent", mode: "edit"`) : l'agent des étapes 5-6 propose des écritures
-(diff) et, si `commands` est vrai, des commandes ; CHAQUE écriture et chaque commande « à valider » est envoyée au
-bureau sous forme de trame `approval`, et n'est appliquée qu'après une trame `decision` explicite lue sur stdin.
-Aucune décision (canal fermé, trame invalide, mauvais identifiant) vaut refus. Les commandes « refusées » par la
-politique ne sont jamais présentées. Toutes les protections du moteur restent actives (confinement, sensibles,
-.git, bac à sable, sauvegardes annulables).
+Read-only by default. Edit mode (`op: "agent", mode: "edit"`): the agent from steps 5-6 proposes writes
+(diff) and, if `commands` is true, commands; EVERY write and every "ask" command is sent to the
+desktop as an `approval` frame, and is only applied after an explicit `decision` frame read on stdin.
+No decision (closed channel, invalid frame, wrong identifier) counts as a denial. Commands "denied" by the
+policy are never shown. All engine protections stay active (confinement, sensitive files,
+.git, sandbox, undoable backups).
 """
 from __future__ import annotations
 
@@ -52,11 +52,11 @@ TOOL_LABELS = {
 }
 SKIPPED = frozenset(name.casefold() for name in SKIP_DIRS)
 DECISIONS = {
-    "autorisé": "Operation performed",
-    "refusé": "Denied (engine protection or your decision)",
-    "invalide": "Invalid call or arguments",
-    "erreur": "The tool failed",
-    "répété": "Call already handled",
+    "allowed": "Operation performed",
+    "denied": "Denied (engine protection or your decision)",
+    "invalid": "Invalid call or arguments",
+    "error": "The tool failed",
+    "repeated": "Call already handled",
 }
 
 
@@ -170,7 +170,7 @@ MAX_DECISION = 4096
 
 
 def read_decision(approval_id: int) -> tuple[bool, str]:
-    """Attend la décision humaine pour `approval_id`. Toute anomalie vaut refus (jamais d'accord implicite)."""
+    """Waits for the human decision for `approval_id`. Any anomaly counts as a denial (never implicit consent)."""
     line = sys.stdin.buffer.readline(MAX_DECISION + 1)
     if not line or len(line) > MAX_DECISION:
         return False, ""
@@ -186,7 +186,7 @@ def read_decision(approval_id: int) -> tuple[bool, str]:
 
 
 class Approvals:
-    """Demandes de validation envoyées au bureau, numérotées dans l'ordre."""
+    """Approval requests sent to the desktop, numbered in order."""
 
     def __init__(self) -> None:
         self.count = 0
@@ -209,13 +209,14 @@ class Approvals:
 
 
 SHELL_BLOCK = re.compile(r"```(?:bash|sh|shell|zsh|console|plaintext|text)?\n(.*?)```", re.DOTALL | re.IGNORECASE)
+# French and English action verbs (users may write in either language).
 ACTION_INTENT = re.compile(r"\b(?:cr[ée]e[rz]?|supprime[rz]?|efface[rz]?|modifie[rz]?|ex[ée]cute[rz]?|lance[rz]?|"
                            r"renomme[rz]?|d[ée]place[rz]?|[ée]cris|installe[rz]?|touch|mkdir|rm|create|delete|run|remove|edit|"
                            r"modify|write|rename|move|install|execute)\b", re.IGNORECASE)
 
 
 def proposed_commands(text: str) -> list[str]:
-    """Commandes écrites dans le texte de la réponse (blocs shell) : de simples propositions."""
+    """Commands written in the answer text (shell blocks): mere proposals."""
     found: list[str] = []
     for block in SHELL_BLOCK.findall(text):
         for line in block.splitlines():
@@ -227,7 +228,7 @@ def proposed_commands(text: str) -> list[str]:
 
 def execution_report(executed: list[dict], writes: list[dict], proposed: list[str], why_not: str,
                      claims: bool = False) -> str:
-    """Bilan déterministe ajouté à la réponse : ce qui a été réellement fait vs simplement proposé."""
+    """Deterministic report appended to the answer: what was actually done vs merely proposed."""
     lines = ["", "---", "**Actions actually performed:**"]
     if not executed and not writes:
         lines.append("- none (nothing was written or run)")
@@ -378,7 +379,7 @@ def dispatch(request: dict):
 
 def main() -> None:
     try:
-        # Une requête par ligne : en mode édition, stdin reste ouvert pour les trames « decision ».
+        # One request per line: in edit mode, stdin stays open for the "decision" frames.
         raw = sys.stdin.buffer.readline(MAX_REQUEST + 1)
         if len(raw) > MAX_REQUEST:
             raise ValueError("Request too large.")

@@ -1,4 +1,4 @@
-"""Chargement des tâches de benchmark et manifeste d'intégrité (gel du jeu de test)."""
+"""Loading of benchmark tasks and integrity manifest (freezing the test set)."""
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +31,7 @@ class Task:
     messages: list[dict[str, Any]] | None = None
     tools: list[dict[str, Any]] | None = None
     max_tokens: int = 768
-    reference: str | None = None  # solution de référence pour valider la tâche
+    reference: str | None = None  # reference solution used to validate the task
     path: Path | None = field(default=None, compare=False)
 
     def chat_messages(self) -> list[dict[str, Any]]:
@@ -47,17 +47,17 @@ def _validate(data: dict[str, Any], path: Path) -> None:
 
     for key in ("id", "category", "split", "title", "grader"):
         if key not in data:
-            fail(f"champ obligatoire manquant : {key}")
+            fail(f"missing required field: {key}")
     if data["split"] not in SPLITS:
-        fail(f"split invalide {data['split']!r}")
+        fail(f"invalid split {data['split']!r}")
     if data["category"] not in CATEGORIES:
-        fail(f"catégorie invalide {data['category']!r}")
+        fail(f"invalid category {data['category']!r}")
     if data["grader"].get("type") not in GRADERS:
-        fail(f"grader invalide {data['grader'].get('type')!r}")
+        fail(f"invalid grader {data['grader'].get('type')!r}")
     if not data.get("prompt") and not data.get("messages") and not data.get("messages_json"):
-        fail("prompt ou messages requis")
+        fail("prompt or messages required")
     if path.stem != data["id"]:
-        fail(f"le nom de fichier doit être l'id ({data['id']})")
+        fail(f"the file name must be the id ({data['id']})")
 
 
 def load_tasks(version: str = "v1", split: str | None = None, categories: list[str] | None = None,
@@ -84,12 +84,12 @@ def load_tasks(version: str = "v1", split: str | None = None, categories: list[s
     seen: set[str] = set()
     for t in tasks:
         if t.id in seen:
-            raise ValueError(f"id dupliqué : {t.id}")
+            raise ValueError(f"duplicate id: {t.id}")
         seen.add(t.id)
     return tasks
 
 
-# --------------------------------------------------------------------------- manifeste
+# --------------------------------------------------------------------------- manifest
 
 
 def _sha256(path: Path) -> str:
@@ -119,15 +119,15 @@ def freeze(version: str = "v1") -> dict[str, Any]:
 
 
 def verify_manifest(version: str = "v1") -> tuple[bool, list[str], str]:
-    """Renvoie (conforme, différences, empreinte actuelle)."""
+    """Returns (compliant, differences, current fingerprint)."""
     current = compute_manifest(version)
     path = manifest_path(version)
     if not path.exists():
-        return False, ["manifeste absent (lancer `qce bench freeze`)"], current["dataset_sha256"]
+        return False, ["manifest missing (run `qce bench freeze`)"], current["dataset_sha256"]
     frozen = json.loads(path.read_text(encoding="utf-8"))
     diffs = []
     for name in sorted(set(frozen["files"]) | set(current["files"])):
         a, b = frozen["files"].get(name), current["files"].get(name)
         if a != b:
-            diffs.append(f"{name}: {'ajouté' if a is None else 'supprimé' if b is None else 'modifié'}")
+            diffs.append(f"{name}: {'added' if a is None else 'removed' if b is None else 'modified'}")
     return not diffs, diffs, current["dataset_sha256"]

@@ -1,12 +1,12 @@
-"""Index RAG local et incrémental d'un workspace (étape 8).
+"""Local, incremental RAG index of a workspace (step 8).
 
-- Stockage hors workspace : `data/rag/<empreinte>.sqlite` (ignoré par Git).
-- Fichiers autorisés seulement : politique `Workspace` (confinement, sensibles exclus), dossiers lourds ignorés,
-  liens symboliques non suivis, binaires et fichiers > 1 Mo exclus, motifs simples de `.gitignore` respectés.
-- Incrémental : un fichier n'est réindexé que si taille, date ou empreinte changent ; fichiers disparus retirés.
-- Morceaux : secrets masqués et jetons spéciaux neutralisés AVANT stockage ; FTS5 + vecteur normalisé (float32).
-- Recherche : lexicale (BM25), vectorielle (cosinus), hybride (fusion des rangs RRF), reclassement facultatif
-  favorisant les identifiants de la question présents dans le morceau.
+- Stored outside the workspace: `data/rag/<fingerprint>.sqlite` (ignored by Git).
+- Allowed files only: `Workspace` policy (confinement, sensitive files excluded), heavy folders skipped,
+  symbolic links not followed, binaries and files > 1 MB excluded, simple `.gitignore` patterns respected.
+- Incremental: a file is re-indexed only if its size, date or fingerprint changes; vanished files removed.
+- Chunks: secrets masked and special tokens neutralized BEFORE storage; FTS5 + normalized vector (float32).
+- Search: lexical (BM25), vector (cosine), hybrid (RRF rank fusion), optional reranking
+  favoring identifiers from the question found in the chunk.
 """
 from __future__ import annotations
 
@@ -30,9 +30,9 @@ from .safety import looks_like_injection, neutralize, redact_secrets
 
 RAG_DIR = ROOT / "data" / "rag"
 EMBED_MODEL = "text-embedding-nomic-embed-text-v1.5"
-DOC_PREFIX, QUERY_PREFIX = "search_document: ", "search_query: "  # préfixes de tâche de nomic-embed v1.5
+DOC_PREFIX, QUERY_PREFIX = "search_document: ", "search_query: "  # nomic-embed v1.5 task prefixes
 MAX_FILE_BYTES = 1_000_000
-MAX_DATA_BYTES = 100_000  # JSON / YAML / CSV volumineux = données, pas documentation (config courte conservée)
+MAX_DATA_BYTES = 100_000  # large JSON / YAML / CSV = data, not documentation (short config kept)
 DATA_LANGS = {"json", "yaml", "csv"}
 RRF_K = 60
 
@@ -127,14 +127,14 @@ class RagIndex:
     def __init__(self, workspace: Workspace, embedder: Callable[[list[str]], list[list[float]]] | None = None,
                  base: Path = RAG_DIR, exclude: list[str] | None = None) -> None:
         self.ws = workspace
-        self.exclude = list(exclude or [])  # motifs glob relatifs supplémentaires (ex. « test/* »)
+        self.exclude = list(exclude or [])  # extra relative glob patterns (e.g. "test/*")
         self.embedder = embedder
         base.mkdir(parents=True, exist_ok=True)
         base = Path(os.path.realpath(base))
         key = hashlib.sha256(str(workspace.root).encode()).hexdigest()[:16]
         self.path = base / f"{key}.sqlite"
         if workspace.root in self.path.parents:
-            raise ValueError("l'index ne doit pas être dans le workspace")
+            raise ValueError("the index must not be inside the workspace")
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
@@ -148,7 +148,7 @@ class RagIndex:
     def close(self) -> None:
         self.db.close()
 
-    # ------------------------------------------------------------------ fichiers candidats
+    # ------------------------------------------------------------------ candidate files
 
     def iter_files(self) -> Any:
         root = self.ws.root
@@ -168,7 +168,7 @@ class RagIndex:
     # ------------------------------------------------------------------ indexation
 
     def update(self, progress: Callable[[str], None] | None = None, embed: bool = True) -> IndexStats:
-        """Indexation incrémentale. `embed=False` : lexical seulement (vecteurs calculés plus tard)."""
+        """Incremental indexing. `embed=False`: lexical only (vectors computed later)."""
         say = progress or (lambda m: None)
         st = IndexStats()
         t0 = time.perf_counter()
@@ -216,7 +216,7 @@ class RagIndex:
             st.chunks_added += len(chunks)
             if st.files_indexed % 50 == 0:
                 self.db.commit()
-                say(f"{st.files_indexed} fichiers indexés, {st.chunks_added} morceaux")
+                say(f"{st.files_indexed} files indexed, {st.chunks_added} chunks")
         for rel in set(known) - seen:
             self.db.execute("DELETE FROM chunks WHERE path = ?", (rel,))
             self.db.execute("DELETE FROM files WHERE path = ?", (rel,))
@@ -259,7 +259,7 @@ class RagIndex:
                 "vectors": one("SELECT COUNT(*) FROM vectors"), "injection_flagged": one("SELECT COUNT(*) FROM chunks WHERE injection = 1"),
                 "languages": langs, "db_bytes": self.path.stat().st_size, "path": str(self.path)}
 
-    # ------------------------------------------------------------------ recherche
+    # ------------------------------------------------------------------ search
 
     def _hit(self, r: sqlite3.Row) -> Hit:
         return Hit(r["id"], r["path"], r["start"], r["end_"], r["lang"], r["symbol"], r["text"], bool(r["injection"]))
@@ -305,7 +305,7 @@ class RagIndex:
         return out
 
     def definitions(self, query: str, limit: int = 3) -> list[Hit]:
-        """Morceaux qui DÉFINISSENT un identifiant de la question (X =, #define X, def/class/function/fn X…)."""
+        """Chunks that DEFINE an identifier from the question (X =, #define X, def/class/function/fn X…)."""
         idents = [i for i in dict.fromkeys(IDENT_RE.findall(query))
                   if ("_" in i or any(c.isupper() for c in i[1:]) or i.isupper()) and len(i) > 3]
         out: list[Hit] = []
@@ -327,8 +327,8 @@ class RagIndex:
         return out[:limit]
 
     def search(self, query: str, k: int = 5, mode: str = "hybrid", rerank: bool = False) -> list[Hit]:
-        """mode : lexical | vector | hybrid. RRF : score = Σ 1 / (60 + rang). Les définitions exactes des identifiants
-        cités passent en tête. `rerank` (bonus d'identifiants) : mesuré moins bon à l'étape 8, désactivé par défaut."""
+        """mode: lexical | vector | hybrid. RRF: score = Σ 1 / (60 + rank). Exact definitions of the identifiers
+        mentioned go first. `rerank` (identifier bonus): measured as worse in step 8, off by default."""
         lists: dict[str, list[Hit]] = {}
         if mode in ("lexical", "hybrid"):
             lists["lexical"] = self.lexical(query)
@@ -352,7 +352,7 @@ class RagIndex:
             d.score = 1.0 + d.score
             d.ranks["definition"] = 1
         ranked = defs + [h for h in ranked if h.chunk_id not in {d.chunk_id for d in defs}]
-        # Diversité : au plus 2 morceaux par fichier (3 pour le fichier le mieux classé) dans le top-k.
+        # Diversity: at most 2 chunks per file (3 for the top-ranked file) in the top-k.
         out: list[Hit] = []
         per_file: dict[str, int] = {}
         top_path = ranked[0].path if ranked else ""

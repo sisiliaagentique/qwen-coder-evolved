@@ -37,15 +37,15 @@ def invoke(op, *, url="http://127.0.0.1:1234", root=None, **args):
 class WorkerTest(unittest.TestCase):
     def test_explorer_uses_project_boundaries_and_reads_only_on_request(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "projet"
+            root = Path(tmp) / "project"
             root.mkdir()
             (root / "code.py").write_text("answer = 42\n" * 110)
-            (root / ".env").write_text("SECRET=NE_DOIT_PAS_SORTIR\n")
+            (root / ".env").write_text("SECRET=MUST_NOT_LEAK\n")
             (root / ".git").mkdir()
-            (root / ".git" / "config").write_text("NE_DOIT_PAS_SORTIR\n")
-            outside = Path(tmp) / "hors.txt"
-            outside.write_text("NE_DOIT_PAS_SORTIR\n")
-            (root / "lien").symlink_to(outside)
+            (root / ".git" / "config").write_text("MUST_NOT_LEAK\n")
+            outside = Path(tmp) / "outside.txt"
+            outside.write_text("MUST_NOT_LEAK\n")
+            (root / "link").symlink_to(outside)
             (root / "alias").symlink_to(root / ".env")
 
             listing = invoke("list", root=root, path=".")[-1]["data"]
@@ -55,12 +55,12 @@ class WorkerTest(unittest.TestCase):
             self.assertIn("answer = 42", first["text"])
             self.assertEqual(first["nextLine"], 81)
             self.assertIsNone(invoke("read", root=root, path="code.py", line=81)[-1]["data"]["nextLine"])
-            for path in (".env", "../hors.txt", str(outside), "lien", "alias", ".git/config"):
+            for path in (".env", "../outside.txt", str(outside), "link", "alias", ".git/config"):
                 with self.subTest(path=path):
                     frame = invoke("read", root=root, path=path, line=1)[-1]
                     self.assertEqual(frame["kind"], "error")
-                    self.assertNotIn("NE_DOIT_PAS_SORTIR", str(frame))
-            self.assertNotIn("NE_DOIT_PAS_SORTIR", invoke("search", root=root, query="answer")[-1]["data"])
+                    self.assertNotIn("MUST_NOT_LEAK", str(frame))
+            self.assertNotIn("MUST_NOT_LEAK", invoke("search", root=root, query="answer")[-1]["data"])
 
     def test_git_status_and_benchmark_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -79,29 +79,29 @@ class WorkerTest(unittest.TestCase):
         with FakeServer() as server:
             def stream(handler, body):
                 self.assertTrue(body["stream"])
-                self.assertEqual(body["messages"][-1]["content"], "Bonjour")
+                self.assertEqual(body["messages"][-1]["content"], "Hello")
                 handler.send_sse([
-                    {"model": MODEL, "choices": [{"index": 0, "delta": {"content": "Bon"}}]},
-                    {"model": MODEL, "choices": [{"index": 0, "delta": {"content": "jour"}, "finish_reason": "stop"}]},
+                    {"model": MODEL, "choices": [{"index": 0, "delta": {"content": "Hel"}}]},
+                    {"model": MODEL, "choices": [{"index": 0, "delta": {"content": "lo"}, "finish_reason": "stop"}]},
                 ])
 
             server.routes["POST", "/v1/chat/completions"] = stream
-            messages = [{"role": "user", "content": "Bonjour"}]
+            messages = [{"role": "user", "content": "Hello"}]
             frames = invoke("chat", url=server.url, messages=messages)
             self.assertEqual([frame["kind"] for frame in frames], ["delta", "delta", "result"])
-            self.assertEqual(frames[-1]["data"]["answer"], "Bonjour")
+            self.assertEqual(frames[-1]["data"]["answer"], "Hello")
             status = invoke("status", url=server.url)[-1]["data"]
             self.assertTrue(status["loaded"])
             self.assertEqual(status["profile"], "code")
 
-            server.routes["GET", "/api/v1/models"] = lambda h, _: h.send_json(lmstudio_models(publisher="autre"))
+            server.routes["GET", "/api/v1/models"] = lambda h, _: h.send_json(lmstudio_models(publisher="other"))
             self.assertEqual(invoke("chat", url=server.url, messages=messages)[-1]["kind"], "error")
 
     def test_agent_events_report_success_refusal_and_repeat_without_arguments(self):
         with tempfile.TemporaryDirectory() as tmp, FakeServer() as server:
             root = Path(tmp)
             (root / "code.py").write_text("answer = 42\n")
-            (root / ".env").write_text("NE_DOIT_PAS_SORTIR\n")
+            (root / ".env").write_text("MUST_NOT_LEAK\n")
             requests = []
 
             def agent(handler, body):
@@ -115,15 +115,15 @@ class WorkerTest(unittest.TestCase):
                     ]
                     handler.send_json(payload)
                 else:
-                    handler.send_json(completion("La valeur lue est 42."))
+                    handler.send_json(completion("The value read is 42."))
 
             server.routes["POST", "/v1/chat/completions"] = agent
-            frames = invoke("agent", url=server.url, root=root, run_id="test", question="Lis code.py et donne la valeur.")
-            self.assertEqual(frames[-1]["data"]["answer"], "La valeur lue est 42.")
+            frames = invoke("agent", url=server.url, root=root, run_id="test", question="Read code.py and give the value.")
+            self.assertEqual(frames[-1]["data"]["answer"], "The value read is 42.")
             events = [frame["event"] for frame in frames if frame["kind"] == "tool"]
-            self.assertEqual([event["decision"] for event in events], ["autorisé", "répété", "refusé"])
+            self.assertEqual([event["decision"] for event in events], ["allowed", "repeated", "denied"])
             self.assertNotIn(".env", str(events))
-            self.assertNotIn("NE_DOIT_PAS_SORTIR", str(requests))
+            self.assertNotIn("MUST_NOT_LEAK", str(requests))
             self.assertIn("answer = 42", str(requests[-1]))
 
     def test_unavailable_and_redirect_to_another_listener_are_rejected(self):

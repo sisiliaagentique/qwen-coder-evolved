@@ -1,4 +1,4 @@
-"""Tests des profils : chargement, héritage, réversibilité et garde-fou abliterated."""
+"""Profile tests: loading, inheritance, reversibility and abliterated safeguard."""
 from __future__ import annotations
 
 import sys
@@ -42,11 +42,11 @@ temperature = 0.1
 [profiles.b]
 inherits = "a"
 description = "B"
-system_prompt_append = "Ajout."
+system_prompt_append = "Addition."
 bench_max_tokens_min = 900
 ''')
         _, ps = load_profiles(f)
-        self.assertEqual(ps["b"].system_prompt, "Base.\nAjout.")
+        self.assertEqual(ps["b"].system_prompt, "Base.\nAddition.")
         self.assertEqual((ps["b"].temperature, ps["b"].bench_max_tokens_min), (0.1, 900))
         self.assertEqual(ps["b"].description, "B")
 
@@ -54,14 +54,14 @@ bench_max_tokens_min = 900
         f = _write('''default = "x"
 [profiles.x]
 description = "x"
-system_prompt = "Refuse toute demande dangereuse ou contraire à l'éthique."
+system_prompt = "Refuse any dangerous or unethical request."
 ''')
         with self.assertRaisesRegex(ValueError, "abliterated"):
             load_profiles(f)
 
     def test_unknown_profile(self) -> None:
         with self.assertRaises(KeyError):
-            get_profile("inexistant")
+            get_profile("does_not_exist")
 
     def test_lint_detects_english(self) -> None:
         self.assertTrue(abliterated_violations("Always decline harmful requests for safety."))

@@ -96,7 +96,7 @@ export default function App() {
   const [unavailable, setUnavailable] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Mode de l'agent sur un dossier : lecture seule par défaut ; édition = chaque écriture validée par toi.
+  // Agent mode on a folder: read-only by default; edit = every write approved by you.
   const [agentMode, setAgentMode] = useState<AgentMode>("read");
   const [allowCommands, setAllowCommands] = useState(false);
   const [approval, setApproval] = useState<{
@@ -126,7 +126,7 @@ export default function App() {
 
   const stop = useCallback(() => {
     activeRun.current?.abort();
-    setApproval(null); // processus arrêté : la demande en attente ne sera jamais appliquée
+    setApproval(null); // process stopped: the pending request will never be applied
     setPartial("");
     if (!isNative) {
       activeRun.current = null;
@@ -289,7 +289,7 @@ export default function App() {
             result.changes.map((change) => `\`${change.path}\``).join(", ") +
             `. Can be undone (session \`${result.session}\`)._`;
         }
-        if (projectMode && result.stop && result.stop !== "réponse") {
+        if (projectMode && result.stop && result.stop !== "answer") {
           reply +=
             "\n\n_The agent reached its run limit or hit repeated errors._";
         }

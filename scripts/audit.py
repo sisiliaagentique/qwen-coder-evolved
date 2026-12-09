@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Audit reproductible de l'environnement Qwen Coder Evolved (étape 0).
+"""Reproducible audit of the Qwen Coder Evolved environment (step 0).
 
-Lecture seule : aucune commande n'écrit hors de reports/audit/, aucun réglage
-LM Studio n'est modifié, aucun accès réseau hors 127.0.0.1.
+Read-only: no command writes outside reports/audit/, no LM Studio setting
+is changed, no network access beyond 127.0.0.1.
 
-Usage (depuis la racine du dépôt) :
-    python3 scripts/audit.py            # audit complet + sonde API locale
-    python3 scripts/audit.py --no-api   # sans interroger LM Studio
+Usage (from the repository root):
+    python3 scripts/audit.py            # full audit + local API probe
+    python3 scripts/audit.py --no-api   # without querying LM Studio
 """
 from __future__ import annotations
 
@@ -30,13 +30,13 @@ API = os.environ.get("LMSTUDIO_BASE_URL", "http://127.0.0.1:1234")
 
 
 def run(cmd: list[str], timeout: int = 20) -> str | None:
-    """Exécute une commande en lecture seule ; renvoie stdout ou None."""
+    """Runs a read-only command; returns stdout or None."""
     if not shutil.which(cmd[0]) and not Path(cmd[0]).exists():
         return None
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         return (r.stdout or r.stderr).strip() or None
-    except Exception as exc:  # noqa: BLE001 - audit tolérant
+    except Exception as exc:  # noqa: BLE001 - tolerant audit
         return f"ERROR: {exc}"
 
 
@@ -47,7 +47,7 @@ def sysctl(key: str) -> str | None:
 def http(method: str, path: str, body: dict | None = None, timeout: int = 120) -> dict:
     url = API.rstrip("/") + path
     if not url.startswith(("http://127.0.0.1", "http://localhost")):
-        return {"error": "refus : seul localhost est autorisé à l'étape 0"}
+        return {"error": "denied: only localhost is allowed at step 0"}
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
@@ -121,19 +121,19 @@ def audit_api() -> dict:
     out["openai_models"] = http("GET", "/v1/models", timeout=10)
     out["lmstudio_models"] = http("GET", "/api/v1/models", timeout=10)
     model = os.environ.get("LMSTUDIO_MODEL", "qwen2.5-coder-7b-instruct-abliterated")
-    # Échange minimal (sonde de connectivité, pas un benchmark).
+    # Minimal exchange (connectivity probe, not a benchmark).
     out["chat_probe"] = http("POST", "/v1/chat/completions", {
         "model": model, "temperature": 0, "max_tokens": 16,
-        "messages": [{"role": "user", "content": "Réponds uniquement: OK"}]})
-    # Sonde tool calling : le serveur renvoie-t-il des tool_calls structurés ?
+        "messages": [{"role": "user", "content": "Reply with only: OK"}]})
+    # Tool-calling probe: does the server return structured tool_calls?
     out["tool_probe"] = http("POST", "/v1/chat/completions", {
         "model": model, "temperature": 0, "max_tokens": 128,
-        "messages": [{"role": "user", "content": "Quelle heure est-il à Paris ? Utilise l'outil."}],
+        "messages": [{"role": "user", "content": "What time is it in Paris? Use the tool."}],
         "tools": [{"type": "function", "function": {
-            "name": "get_time", "description": "Heure actuelle d'une ville",
+            "name": "get_time", "description": "Current time in a city",
             "parameters": {"type": "object", "properties": {"city": {"type": "string"}},
                            "required": ["city"]}}}]})
-    # Endpoint compatible Anthropic : simple détection de présence.
+    # Anthropic-compatible endpoint: presence check only.
     out["anthropic_messages"] = http("POST", "/v1/messages", {
         "model": model, "max_tokens": 8,
         "messages": [{"role": "user", "content": "OK"}]}, timeout=60)
@@ -153,8 +153,8 @@ def main() -> int:
     out = OUT_DIR / f"audit-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False))
     m = report["model"]
-    print(f"Rapport : {out}")
-    print(f"Modèle intact : {m.get('intact', 'non vérifié')}")
+    print(f"Report: {out}")
+    print(f"Model intact: {m.get('intact', 'not checked')}")
     if "api" in report:
         print(f"API /v1/models : {report['api']['openai_models'].get('status', report['api']['openai_models'].get('error'))}")
     return 0 if m.get("intact", True) else 2

@@ -37,10 +37,10 @@ test("demo is labeled, files are read-only and the audit log filters", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Audit log" }).click();
-  await page.getByLabel("Decision").selectOption("refusé");
+  await page.getByLabel("Decision").selectOption("denied");
   await expect(page.getByRole("row")).toHaveCount(2);
   await expect(page.getByText(".env · Sensitive file")).toBeVisible();
-  await page.getByLabel("Decision").selectOption("répété");
+  await page.getByLabel("Decision").selectOption("repeated");
   await expect(page.getByText("No events for this filter.")).toBeVisible();
 });
 
@@ -92,7 +92,7 @@ test("demo cancellation and unavailable-model scenario", async ({ page }) => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Demo scenario").selectOption("unavailable");
   await page.getByRole("button", { name: /Demo inspection/ }).click();
-  await input.fill("Un autre message");
+  await input.fill("Another message");
   await input.press("Enter");
   await expect(page.getByRole("alert")).toContainText(
     "Model unavailable in this scenario",

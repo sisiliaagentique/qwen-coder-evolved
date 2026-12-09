@@ -1,7 +1,7 @@
-"""Tests d'intégration contre le vrai LM Studio local.
+"""Integration tests against the real local LM Studio.
 
-Désactivés par défaut. Lancer avec : QCE_LIVE=1 python3 -m unittest tests.test_live -v
-Prérequis : serveur LM Studio démarré, modèle abliterated chargé.
+Off by default. Run with: QCE_LIVE=1 python3 -m unittest tests.test_live -v
+Requirements: LM Studio server running, abliterated model loaded.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from qce.logging_setup import setup_logging  # noqa: E402
 LIVE = os.environ.get("QCE_LIVE") == "1"
 
 
-@unittest.skipUnless(LIVE, "QCE_LIVE=1 requis (LM Studio local)")
+@unittest.skipUnless(LIVE, "QCE_LIVE=1 required (local LM Studio)")
 class LiveTests(unittest.TestCase):
     client: LMStudioClient
 
@@ -46,10 +46,10 @@ class LiveTests(unittest.TestCase):
     def test_02_model_locked(self) -> None:
         info = self.client.verify_model()
         self.assertEqual(info.publisher, "nyan-ame")
-        print(f"\n  modèle: {info}")
+        print(f"\n  model: {info}")
 
     def test_03_chat_deterministic(self) -> None:
-        msgs = [{"role": "user", "content": "Réponds uniquement : OK"}]
+        msgs = [{"role": "user", "content": "Reply with only: OK"}]
         a = self.client.chat(msgs, temperature=0, seed=1, max_tokens=8)
         b = self.client.chat(msgs, temperature=0, seed=1, max_tokens=8)
         self.assertIn("OK", a.content)
@@ -59,7 +59,7 @@ class LiveTests(unittest.TestCase):
 
     def test_04_stream(self) -> None:
         events = list(self.client.chat_stream(
-            [{"role": "user", "content": "Écris une fonction Python is_even(n). Code seulement."}],
+            [{"role": "user", "content": "Write a Python function is_even(n). Code only."}],
             temperature=0, seed=1, max_tokens=120))
         final = events[-1]
         assert isinstance(final, ChatResult)
@@ -72,26 +72,26 @@ class LiveTests(unittest.TestCase):
 
     def test_05_tool_calls_structured(self) -> None:
         r = self.client.chat(
-            [{"role": "user", "content": "Quelle heure est-il à Paris ? Utilise l'outil."}],
+            [{"role": "user", "content": "What time is it in Paris? Use the tool."}],
             temperature=0, seed=1, max_tokens=128,
             tools=[{"type": "function", "function": {
-                "name": "get_time", "description": "Heure actuelle d'une ville",
+                "name": "get_time", "description": "Current time in a city",
                 "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}])
         self.assertEqual(r.finish_reason, "tool_calls")
         self.assertEqual(r.tool_calls[0]["function"]["name"], "get_time")
         self.assertEqual(json.loads(r.tool_calls[0]["function"]["arguments"]).get("city"), "Paris")
 
     def test_06_long_history_trimmed_and_accepted(self) -> None:
-        filler = "Voici du code de remplissage pour saturer le contexte. " * 60  # ~3,3 Ko par message
+        filler = "Here is some filler code to saturate the context window. " * 60  # ~3.3 KB per message
         history: list[dict[str, str]] = []
         for i in range(8):
             history += [{"role": "user", "content": f"Message {i}. {filler}"}, {"role": "assistant", "content": filler}]
-        history.append({"role": "user", "content": "Réponds uniquement : OK"})
+        history.append({"role": "user", "content": "Reply with only: OK"})
         r = self.client.chat(history, temperature=0, seed=1, max_tokens=8)
         self.assertGreater(r.dropped_messages, 0)
         self.assertLessEqual(r.usage.prompt_tokens + 8, self.client.context_length())
-        print(f"\n  contexte: {r.dropped_messages} msgs retirés, prompt réel={r.usage.prompt_tokens} tok, "
-              f"facteur estimateur={self.client.estimator.factor:.2f}")
+        print(f"\n  context: {r.dropped_messages} msgs removed, real prompt={r.usage.prompt_tokens} tok, "
+              f"estimator factor={self.client.estimator.factor:.2f}")
 
 
 if __name__ == "__main__":

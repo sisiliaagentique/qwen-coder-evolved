@@ -7,7 +7,7 @@ interface ApprovalProps {
   onDecide: (approve: boolean, comment: string) => void;
 }
 
-/** Demande de validation humaine : rien n'est écrit ni exécuté avant un clic explicite sur « Appliquer ». */
+/** Human approval request: nothing is written or run before an explicit click on "Apply". */
 export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
   const [comment, setComment] = useState("");
   const [commenting, setCommenting] = useState(false);

@@ -1,11 +1,11 @@
-"""Outils d'écriture : chaque appel produit une PROPOSITION (diff), jamais une écriture directe.
+"""Write tools: every call produces a PROPOSAL (diff), never a direct write.
 
-Cycle : proposition (diff calculé, rien n'est écrit) → validation humaine obligatoire → application
-atomique, après vérification que la cible n'a pas changé depuis la proposition → enregistrement dans le
-journal de sauvegardes (annulable).
+Cycle: proposal (diff computed, nothing is written) → mandatory human approval → atomic
+apply, after checking that the target has not changed since the proposal → recorded in the
+backup log (undoable).
 
-Interdits : hors workspace, fichiers sensibles, `.git/`, écriture à travers un lien symbolique,
-écrasement silencieux (create_file sur un fichier existant sans overwrite=true), fichiers trop gros.
+Forbidden: outside the workspace, sensitive files, `.git/`, writing through a symbolic link,
+silent overwrite (create_file on an existing file without overwrite=true), files that are too large.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from .readonly import Tool, ToolError, suggest_paths
 
 MAX_WRITE_BYTES = 100_000
 MAX_DIFF_LINES = 400
-LINE_PREFIX_RE = re.compile(r"^\s*\d+\| ?", re.MULTILINE)  # numéros de ligne recopiés depuis read_file
+LINE_PREFIX_RE = re.compile(r"^\s*\d+\| ?", re.MULTILINE)  # line numbers copied from read_file
 
 
 @dataclass
@@ -46,19 +46,19 @@ class Proposal:
 
 def unified_diff(rel: str, before: bytes | None, after: bytes | None) -> str:
     if before is None and after == b"":
-        return f"--- /dev/null\n+++ b/{rel}\n(fichier vide, 0 octet)\n"
+        return f"--- /dev/null\n+++ b/{rel}\n(empty file, 0 bytes)\n"
     a = before.decode("utf-8", "replace").splitlines(keepends=True) if before is not None else []
     b = after.decode("utf-8", "replace").splitlines(keepends=True) if after is not None else []
     lines = list(difflib.unified_diff(a, b, fromfile="/dev/null" if before is None else f"a/{rel}",
                                       tofile=f"b/{rel}", n=3))
-    lines = [ln if ln.endswith("\n") else ln + "\n\\ Pas de fin de ligne\n" for ln in lines]
+    lines = [ln if ln.endswith("\n") else ln + "\n\\ No newline at end of file\n" for ln in lines]
     if len(lines) > MAX_DIFF_LINES:
-        lines = lines[:MAX_DIFF_LINES] + [f"… diff tronqué à l'affichage ({len(lines)} lignes)\n"]
+        lines = lines[:MAX_DIFF_LINES] + [f"… diff truncated for display ({len(lines)} lines)\n"]
     return "".join(lines)
 
 
 def closest_region(text: str, needle: str, max_chars: int = 600) -> str:
-    """Bloc du fichier le plus proche de `needle` (même nombre de lignes, ±1), avec numéros de ligne."""
+    """Block of the file closest to `needle` (same number of lines, ±1), with line numbers."""
     lines = text.splitlines()
     target = [ln.strip() for ln in needle.strip("\n").splitlines()]
     if not lines or not target:
@@ -75,11 +75,11 @@ def closest_region(text: str, needle: str, max_chars: int = 600) -> str:
     block = "\n".join(f"{best_i + k + 1:>5}| {lines[best_i + k]}" for k in range(best_n) if best_i + k < len(lines))
     if len(block) > max_chars:
         block = block[:max_chars] + " …"
-    return f" Passage le plus proche (lignes {best_i + 1}-{best_i + best_n}, similarité {best:.0%}) :\n{block}\n"
+    return f" Closest passage (lines {best_i + 1}-{best_i + best_n}, similarity {best:.0%}):\n{block}\n"
 
 
 def occurrences(text: str, needle: str, limit: int = 4) -> str:
-    """Lignes des occurrences, avec la ligne précédente comme contexte possible."""
+    """Lines of the occurrences, with the previous line as possible context."""
     lines = text.splitlines()
     out, start = [], 0
     while len(out) < limit:
@@ -87,8 +87,8 @@ def occurrences(text: str, needle: str, limit: int = 4) -> str:
         if i < 0:
             break
         ln = text.count("\n", 0, i) + 1
-        prev = lines[ln - 2].strip() if ln >= 2 else "(début du fichier)"
-        out.append(f"ligne {ln} (précédée de « {prev[:60]} »)")
+        prev = lines[ln - 2].strip() if ln >= 2 else "(start of file)"
+        out.append(f"line {ln} (preceded by \"{prev[:60]}\")")
         start = i + max(1, len(needle))
     return "; ".join(out)
 
@@ -98,10 +98,10 @@ def _indent(line: str) -> str:
 
 
 def whitespace_tolerant_replace(text: str, old: str, new: str) -> str | None:
-    """Remplace un bloc de lignes égal à `old` aux espaces près (début/fin de ligne), s'il est UNIQUE.
+    """Replaces a block of lines equal to `old` up to whitespace (start/end of line), if it is UNIQUE.
 
-    Le nouveau texte est ré-indenté : l'indentation de la première ligne de `old` est remplacée par
-    celle du fichier. Renvoie le texte modifié, None si aucune correspondance, « AMBIGU:n » si n > 1.
+    The new text is re-indented: the indentation of the first line of `old` is replaced by
+    the file's. Returns the modified text, None if there is no match, "AMBIGUOUS:n" if n > 1.
     """
     old_lines = [ln for ln in old.strip("\n").split("\n")]
     if not any(ln.strip() for ln in old_lines):
@@ -113,7 +113,7 @@ def whitespace_tolerant_replace(text: str, old: str, new: str) -> str | None:
     if not hits:
         return None
     if len(hits) > 1:
-        return f"AMBIGU:{len(hits)}"
+        return f"AMBIGUOUS:{len(hits)}"
     i = hits[0]
     file_indent, old_indent = _indent(lines[i]), _indent(old_lines[0])
     out = []
@@ -131,30 +131,30 @@ class WriteTools:
     def __init__(self, ws: Workspace, store: CheckpointStore, protected: list[str] | None = None) -> None:
         self.ws = ws
         self.store = store
-        self.protected = list(protected or [])  # motifs glob relatifs (ex. tests en mode correction)
+        self.protected = list(protected or [])  # relative glob patterns (e.g. tests in fix mode)
         self.applied: list[Change] = []
 
-    # ------------------------------------------------------------------ cible
+    # ------------------------------------------------------------------ target
 
     def _target(self, path: str) -> tuple[Path, str]:
         if not path or "\0" in path:
-            raise ToolError("chemin vide ou invalide")
+            raise ToolError("empty or invalid path")
         raw = Path(path)
         candidate = raw if raw.is_absolute() else self.ws.root / raw
-        # Pas d'écriture à travers un lien symbolique (même interne) : la cible doit être explicite.
+        # No writing through a symbolic link (even an internal one): the target must be explicit.
         probe = candidate
         while True:
             if probe.is_symlink():
-                raise AccessDenied(f"écriture à travers un lien symbolique refusée : {path}")
+                raise AccessDenied(f"writing through a symbolic link is not allowed: {path}")
             if probe.parent == probe or probe == self.ws.root:
                 break
             probe = probe.parent
-        real = self.ws.resolve(path)  # confinement + fichiers sensibles
+        real = self.ws.resolve(path)  # confinement + sensitive files
         rel = self.ws.rel(real)
         if rel == "." or rel.split("/")[0] == ".git" or "/.git/" in f"/{rel}/":
-            raise AccessDenied(f"écriture interdite dans {rel}")
+            raise AccessDenied(f"writing forbidden in {rel}")
         if any(fnmatch.fnmatch(rel, pat) for pat in self.protected):
-            raise AccessDenied(f"{rel} est protégé dans ce mode (fichiers de test) : corrige le code, pas les tests")
+            raise AccessDenied(f"{rel} is protected in this mode (test files): fix the code, not the tests")
         return real, rel
 
     def _missing_dirs(self, d: Path) -> list[Path]:
@@ -163,7 +163,7 @@ class WriteTools:
             missing.append(d)
             d = d.parent
         if not d.is_dir():
-            raise ToolError(f"{self.ws.rel(d)} existe et n'est pas un dossier")
+            raise ToolError(f"{self.ws.rel(d)} exists and is not a folder")
         return list(reversed(missing))
 
     # ------------------------------------------------------------------ propositions
@@ -171,118 +171,118 @@ class WriteTools:
     def create_directory(self, path: str) -> Proposal | str:
         real, rel = self._target(path)
         if real.is_dir():
-            return f"le dossier {rel}/ existe déjà (aucun changement)"
+            return f"the folder {rel}/ already exists (no change)"
         if real.exists():
-            raise ToolError(f"{rel} existe déjà et n'est pas un dossier")
+            raise ToolError(f"{rel} already exists and is not a folder")
         dirs = self._missing_dirs(real)
         listing = "".join(f"+ {self.ws.rel(d)}/\n" for d in dirs)
-        return Proposal("create_directory", "mkdir", rel, real, None, None, listing, f"créer le dossier {rel}/", new_dirs=dirs)
+        return Proposal("create_directory", "mkdir", rel, real, None, None, listing, f"create the folder {rel}/", new_dirs=dirs)
 
     def create_file(self, path: str, content: str, overwrite: bool = False) -> Proposal:
         real, rel = self._target(path)
         data = content.encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
-            raise ToolError(f"contenu trop volumineux ({len(data)} o > {MAX_WRITE_BYTES} o)")
+            raise ToolError(f"content too large ({len(data)} bytes > {MAX_WRITE_BYTES} bytes)")
         if real.is_dir():
-            raise ToolError(f"{rel} est un dossier")
+            raise ToolError(f"{rel} is a folder")
         before = real.read_bytes() if real.exists() else None
         if before is not None and not overwrite:
-            raise ToolError(f"{rel} existe déjà : utilise edit_file pour le modifier, ou overwrite=true pour le "
-                            "remplacer entièrement (diff complet soumis à validation)")
+            raise ToolError(f"{rel} already exists: use edit_file to modify it, or overwrite=true to "
+                            "replace it entirely (full diff submitted for approval)")
         if before == data:
-            raise ToolError(f"{rel} contient déjà exactement ce contenu")
+            raise ToolError(f"{rel} already contains exactly this content")
         dirs = self._missing_dirs(real.parent)
         op = "overwrite" if before is not None else "create"
         n = content.count("\n") + (0 if content.endswith("\n") or not content else 1)
-        summary = f"{'remplacer' if before is not None else 'créer'} {rel} ({n} lignes)"
+        summary = f"{'replace' if before is not None else 'create'} {rel} ({n} lines)"
         return Proposal("create_file", op, rel, real, before, data, unified_diff(rel, before, data), summary, new_dirs=dirs)
 
     def edit_file(self, path: str, old_text: str, new_text: str, replace_all: bool = False) -> Proposal:
         real, rel = self._target(path)
         if not real.is_file():
-            raise ToolError(f"fichier introuvable : {rel}{suggest_paths(self.ws, rel) or ' (utilise create_file pour le créer)'}")
+            raise ToolError(f"file not found: {rel}{suggest_paths(self.ws, rel) or ' (use create_file to create it)'}")
         before = real.read_bytes()
         text = before.decode("utf-8")
         notes: list[str] = []
         if not old_text:
-            raise ToolError("old_text vide : copie exactement le passage à remplacer")
+            raise ToolError("empty old_text: copy exactly the passage to replace")
         count = text.count(old_text)
         if count == 0 and LINE_PREFIX_RE.search(old_text):
-            # Tolérance : le modèle a recopié les numéros de ligne de read_file.
+            # Tolerance: the model copied the line numbers from read_file.
             old_text = LINE_PREFIX_RE.sub("", old_text)
             new_text = LINE_PREFIX_RE.sub("", new_text)
             count = text.count(old_text)
-            notes.append("numéros de ligne retirés de old_text/new_text")
+            notes.append("line numbers removed from old_text/new_text")
         if count == 0:
             fuzzy = whitespace_tolerant_replace(text, old_text, new_text)
-            if isinstance(fuzzy, str) and fuzzy.startswith("AMBIGU:"):
-                raise ToolError(f"old_text correspond (aux espaces près) à {fuzzy[7:]} endroits de {rel} : ajoute du contexte")
+            if isinstance(fuzzy, str) and fuzzy.startswith("AMBIGUOUS:"):
+                raise ToolError(f"old_text matches (up to whitespace) {fuzzy[10:]} places in {rel}: add some context")
             if fuzzy is None:
-                raise ToolError(f"old_text introuvable dans {rel}.{closest_region(text, old_text)} Copie le passage "
-                                "exact, ou utilise replace_lines avec les numéros de ligne")
+                raise ToolError(f"old_text not found in {rel}.{closest_region(text, old_text)} Copy the exact "
+                                "passage, or use replace_lines with the line numbers")
             after_text = fuzzy
-            notes.append("correspondance tolérante aux espaces : indentation du nouveau texte ajustée (vérifie le diff)")
+            notes.append("whitespace-tolerant match: indentation of the new text adjusted (check the diff)")
             data = after_text.encode("utf-8")
-            summary = f"modifier {rel} (1 remplacement, correspondance tolérante aux espaces)"
+            summary = f"edit {rel} (1 replacement, whitespace-tolerant match)"
             return Proposal("edit_file", "edit", rel, real, before, data, unified_diff(rel, before, data), summary, notes=notes)
         if count > 1 and not replace_all:
-            raise ToolError(f"old_text apparaît {count} fois dans {rel} : {occurrences(text, old_text)}. Ajoute une "
-                            "ligne voisine dans old_text pour le rendre unique, ou utilise insert_lines avec un numéro de ligne")
+            raise ToolError(f"old_text appears {count} times in {rel}: {occurrences(text, old_text)}. Add a "
+                            "neighboring line to old_text to make it unique, or use insert_lines with a line number")
         after_text = text.replace(old_text, new_text) if replace_all else text.replace(old_text, new_text, 1)
         if after_text == text:
-            raise ToolError("aucun changement (old_text identique à new_text)")
+            raise ToolError("no change (old_text identical to new_text)")
         data = after_text.encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
-            raise ToolError(f"fichier résultant trop volumineux ({len(data)} o)")
-        summary = f"modifier {rel} ({count if replace_all else 1} remplacement(s))"
+            raise ToolError(f"resulting file too large ({len(data)} bytes)")
+        summary = f"edit {rel} ({count if replace_all else 1} replacement(s))"
         return Proposal("edit_file", "edit", rel, real, before, data, unified_diff(rel, before, data), summary, notes=notes)
 
     def insert_lines(self, path: str, after_line: int, text: str) -> Proposal:
-        """Insère `text` après la ligne `after_line` (0 = début du fichier), numéros tels que lus par read_file."""
+        """Inserts `text` after line `after_line` (0 = start of file), numbers as read by read_file."""
         real, rel = self._target(path)
         if not real.is_file():
-            raise ToolError(f"fichier introuvable : {rel}{suggest_paths(self.ws, rel)}")
+            raise ToolError(f"file not found: {rel}{suggest_paths(self.ws, rel)}")
         before = real.read_bytes()
         lines = before.decode("utf-8").splitlines(keepends=True)
         if not 0 <= after_line <= len(lines):
-            raise ToolError(f"after_line doit être entre 0 et {len(lines)} (le fichier a {len(lines)} lignes)")
+            raise ToolError(f"after_line must be between 0 and {len(lines)} (the file has {len(lines)} lines)")
         if not text.strip():
-            raise ToolError("text vide")
+            raise ToolError("empty text")
         block = text if text.endswith("\n") else text + "\n"
         if after_line and not lines[after_line - 1].endswith("\n"):
             block = "\n" + block
         data = ("".join(lines[:after_line]) + block + "".join(lines[after_line:])).encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
-            raise ToolError(f"fichier résultant trop volumineux ({len(data)} o)")
+            raise ToolError(f"resulting file too large ({len(data)} bytes)")
         n = block.strip("\n").count("\n") + 1
-        summary = f"insérer {n} ligne(s) dans {rel} après la ligne {after_line}"
+        summary = f"insert {n} line(s) in {rel} after line {after_line}"
         return Proposal("insert_lines", "edit", rel, real, before, data, unified_diff(rel, before, data), summary)
 
     def replace_lines(self, path: str, start_line: int, end_line: int, text: str) -> Proposal:
-        """Remplace les lignes start_line..end_line (incluses, numéros de read_file) par `text` (vide = suppression)."""
+        """Replaces lines start_line..end_line (inclusive, read_file numbers) with `text` (empty = deletion)."""
         real, rel = self._target(path)
         if not real.is_file():
-            raise ToolError(f"fichier introuvable : {rel}{suggest_paths(self.ws, rel)}")
+            raise ToolError(f"file not found: {rel}{suggest_paths(self.ws, rel)}")
         before = real.read_bytes()
         lines = before.decode("utf-8").splitlines(keepends=True)
         if not 1 <= start_line <= end_line <= len(lines):
-            raise ToolError(f"lignes invalides : il faut 1 ≤ start_line ≤ end_line ≤ {len(lines)}")
+            raise ToolError(f"invalid lines: need 1 ≤ start_line ≤ end_line ≤ {len(lines)}")
         block = "" if not text else (text if text.endswith("\n") else text + "\n")
         data = ("".join(lines[: start_line - 1]) + block + "".join(lines[end_line:])).encode("utf-8")
         if data == before:
-            raise ToolError("aucun changement : le texte fourni est identique aux lignes remplacées")
+            raise ToolError("no change: the given text is identical to the replaced lines")
         if len(data) > MAX_WRITE_BYTES:
-            raise ToolError(f"fichier résultant trop volumineux ({len(data)} o)")
-        summary = f"remplacer les lignes {start_line}-{end_line} de {rel}" + (" (suppression)" if not block else "")
+            raise ToolError(f"resulting file too large ({len(data)} bytes)")
+        summary = f"replace lines {start_line}-{end_line} of {rel}" + (" (deletion)" if not block else "")
         return Proposal("replace_lines", "edit", rel, real, before, data, unified_diff(rel, before, data), summary)
 
     # ------------------------------------------------------------------ application
 
     def apply(self, p: Proposal) -> list[Change]:
-        """Applique une proposition VALIDÉE. Refuse si la cible a changé depuis la proposition."""
+        """Applies an APPROVED proposal. Refuses if the target changed since the proposal."""
         current = p.real.read_bytes() if p.real.is_file() else None
         if p.op != "mkdir" and (sha256_bytes(current) if current is not None else None) != p.before_sha:
-            raise ToolError(f"{p.rel} a changé depuis la proposition : rien n'a été écrit, relis le fichier")
+            raise ToolError(f"{p.rel} changed since the proposal: nothing was written, re-read the file")
         changes: list[Change] = []
         for d in p.new_dirs:
             if not d.exists():
@@ -293,40 +293,40 @@ class WriteTools:
             mode = p.real.stat().st_mode & 0o777 if p.real.exists() else None
             atomic_write(p.real, p.after, mode)
             if file_sha(p.real) != sha256_bytes(p.after):
-                raise ToolError(f"vérification après écriture échouée pour {p.rel}")
+                raise ToolError(f"post-write check failed for {p.rel}")
             changes.append(self.store.record(p.op, p.real, p.before, mode, p.after, tool=p.tool))
         self.applied.extend(changes)
         return changes
 
-    # ------------------------------------------------------------------ schémas
+    # ------------------------------------------------------------------ schemas
 
     def tools(self) -> dict[str, Tool]:
         specs = [
-            Tool("create_directory", "Propose de créer un dossier (avec ses parents) dans le workspace. Soumis à validation.",
+            Tool("create_directory", "Proposes creating a folder (with its parents) in the workspace. Subject to approval.",
                  {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
                  self.create_directory, read_only=False),
-            Tool("create_file", "Propose de créer un fichier texte (dossiers parents créés si besoin). Échoue si le fichier "
-                 "existe, sauf overwrite=true. Soumis à validation avec diff.",
+            Tool("create_file", "Proposes creating a text file (parent folders created if needed). Fails if the file "
+                 "exists, unless overwrite=true. Subject to approval with a diff.",
                  {"type": "object", "properties": {
-                     "path": {"type": "string"}, "content": {"type": "string", "description": "Contenu complet du fichier", "maxLength": MAX_WRITE_BYTES},
+                     "path": {"type": "string"}, "content": {"type": "string", "description": "Full content of the file", "maxLength": MAX_WRITE_BYTES},
                      "overwrite": {"type": "boolean"}}, "required": ["path", "content"]},
                  self.create_file, read_only=False),
-            Tool("edit_file", "Propose de remplacer un passage exact et unique d'un fichier existant (old_text → new_text). "
-                 "Soumis à validation avec diff.",
+            Tool("edit_file", "Proposes replacing an exact, unique passage of an existing file (old_text → new_text). "
+                 "Subject to approval with a diff.",
                  {"type": "object", "properties": {
                      "path": {"type": "string"},
-                     "old_text": {"type": "string", "description": "Passage exact actuel", "maxLength": MAX_WRITE_BYTES},
-                     "new_text": {"type": "string", "description": "Texte de remplacement", "maxLength": MAX_WRITE_BYTES},
+                     "old_text": {"type": "string", "description": "Exact current passage", "maxLength": MAX_WRITE_BYTES},
+                     "new_text": {"type": "string", "description": "Replacement text", "maxLength": MAX_WRITE_BYTES},
                      "replace_all": {"type": "boolean"}}, "required": ["path", "old_text", "new_text"]},
                  self.edit_file, read_only=False),
-            Tool("insert_lines", "Propose d'insérer du texte après une ligne donnée (numéro lu avec read_file ; 0 = début). "
-                 "Soumis à validation avec diff.",
+            Tool("insert_lines", "Proposes inserting text after a given line (number read with read_file; 0 = start). "
+                 "Subject to approval with a diff.",
                  {"type": "object", "properties": {
                      "path": {"type": "string"}, "after_line": {"type": "integer", "minimum": 0},
                      "text": {"type": "string", "maxLength": MAX_WRITE_BYTES}}, "required": ["path", "after_line", "text"]},
                  self.insert_lines, read_only=False),
-            Tool("replace_lines", "Propose de remplacer les lignes start_line à end_line (incluses, numéros lus avec "
-                 "read_file) par text — idéal pour réécrire une fonction ou un bloc. Soumis à validation avec diff.",
+            Tool("replace_lines", "Proposes replacing lines start_line to end_line (inclusive, numbers read with "
+                 "read_file) with text — ideal for rewriting a function or a block. Subject to approval with a diff.",
                  {"type": "object", "properties": {
                      "path": {"type": "string"}, "start_line": {"type": "integer", "minimum": 1},
                      "end_line": {"type": "integer", "minimum": 1},
@@ -338,14 +338,14 @@ class WriteTools:
 
 
 def describe_proposal(p: Proposal) -> str:
-    """Texte affiché à l'utilisateur avant validation."""
-    head = f"Proposition : {p.summary}"
+    """Text shown to the user before approval."""
+    head = f"Proposal: {p.summary}"
     if p.new_dirs and p.op != "mkdir":
-        head += "\nDossiers créés : " + ", ".join(d.name + "/" for d in p.new_dirs)
+        head += "\nFolders created: " + ", ".join(d.name + "/" for d in p.new_dirs)
     if p.op == "overwrite":
-        head += "\n⚠ REMPLACEMENT COMPLET d'un fichier existant"
+        head += "\n⚠ FULL REPLACEMENT of an existing file"
     for n in p.notes:
-        head += f"\nNote : {n}"
+        head += f"\nNote: {n}"
     return f"{head}\n{p.diff}"
 
 

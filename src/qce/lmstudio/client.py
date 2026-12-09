@@ -1,10 +1,10 @@
-"""Client local pour l'API de LM Studio (stdlib uniquement).
+"""Local client for the LM Studio API (stdlib only).
 
-- Chat OpenAI-compatible (`/v1/chat/completions`), avec ou sans streaming SSE.
-- Gestion des modèles via l'API REST LM Studio (`/api/v1/models`, repli `/api/v0`).
-- Timeouts, retry limité (connexion / 429 / 5xx, jamais après le début d'une réponse),
-  erreurs explicites, contrôle de contexte, verrou d'identité du modèle abliterated.
-- Journalisation : métadonnées uniquement, jamais le contenu des messages ni les jetons.
+- OpenAI-compatible chat (`/v1/chat/completions`), with or without SSE streaming.
+- Model management through the LM Studio REST API (`/api/v1/models`, fallback `/api/v0`).
+- Timeouts, limited retry (connection / 429 / 5xx, never after an answer has started),
+  explicit errors, context control, identity lock on the abliterated model.
+- Logging: metadata only, never message content or tokens.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ RETRYABLE_STATUS = {429, 502, 503, 504}
 UNKNOWN_ENDPOINT = "Unexpected endpoint or method"
 
 
-# --------------------------------------------------------------------------- modèles
+# --------------------------------------------------------------------------- models
 
 
 @dataclass(frozen=True)
@@ -72,14 +72,14 @@ class ChatResult:
 
     @property
     def tokens_per_second(self) -> float | None:
-        """Débit de génération mesuré côté client, hors prefill.
+        """Generation throughput measured client-side, excluding prefill.
 
-        Uniquement en streaming : sans temps du premier token, on mélangerait prefill et décodage.
+        Streaming only: without the time to first token, prefill and decoding would be mixed.
         """
         if self.time_to_first_token_s is None:
             return None
         gen_time = self.latency_s - self.time_to_first_token_s
-        # Échantillon trop court = mesure dominée par le bruit (chunks groupés, horloge).
+        # Sample too short = measurement dominated by noise (grouped chunks, clock).
         if self.usage.completion_tokens < 16 or gen_time < 0.25:
             return None
         return self.usage.completion_tokens / gen_time
@@ -87,7 +87,7 @@ class ChatResult:
 
 @dataclass(frozen=True)
 class StreamDelta:
-    """Fragment de texte reçu pendant le streaming."""
+    """Text fragment received while streaming."""
 
     text: str
 
@@ -95,7 +95,7 @@ class StreamDelta:
 @dataclass(frozen=True)
 class EndpointReport:
     openai: bool
-    lmstudio_rest: str | None  # "v1", "v0" ou None
+    lmstudio_rest: str | None  # "v1", "v0" or None
     anthropic: bool
     models: list[str]
 
@@ -113,15 +113,15 @@ class LMStudioClient:
         self.settings = settings or Settings.load()
         if not self.settings.is_local() and not self.settings.allow_network:
             raise NetworkPolicyError(
-                f"{self.settings.base_url} n'est pas local ; mets QCE_ALLOW_NETWORK=true "
-                "seulement après accord explicite."
+                f"{self.settings.base_url} is not local; set QCE_ALLOW_NETWORK=true "
+                "only after explicit consent."
             )
         self.lock = lock
         self.enforce_lock = enforce_lock and lock is not None
         self.estimator = TokenEstimator()
         self._model_info: ModelInfo | None = None
 
-    # ------------------------------------------------------------------ HTTP bas niveau
+    # ------------------------------------------------------------------ low-level HTTP
 
     def _headers(self) -> dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -130,7 +130,7 @@ class LMStudioClient:
         return h
 
     def _open(self, method: str, path: str, body: dict[str, Any] | None, timeout: float) -> HTTPResponse:
-        """Ouvre une requête avec retry limité. Renvoie la réponse HTTP non lue."""
+        """Opens a request with limited retry. Returns the unread HTTP response."""
         url = self.settings.base_url + path
         data = json.dumps(body).encode("utf-8") if body is not None else None
         attempts = self.settings.max_retries + 1
@@ -149,17 +149,17 @@ class LMStudioClient:
                 else:
                     raise APIError(str(detail), e.code) from None
             except (TimeoutError, socket.timeout):
-                # Pas de retry sur timeout : la génération peut être en cours côté serveur.
-                raise RequestTimeoutError(f"{method} {path} : aucune réponse en {timeout:.0f} s") from None
+                # No retry on timeout: generation may still be running on the server.
+                raise RequestTimeoutError(f"{method} {path}: no response in {timeout:.0f} s") from None
             except urllib.error.URLError as e:
                 if isinstance(e.reason, (TimeoutError, socket.timeout)):
-                    raise RequestTimeoutError(f"{method} {path} : délai de connexion dépassé") from None
+                    raise RequestTimeoutError(f"{method} {path}: connection timed out") from None
                 last = ServerUnavailableError(
-                    f"LM Studio injoignable sur {self.settings.base_url} ({e.reason}). "
-                    "Vérifie que le serveur local est démarré (onglet Developer > Status)."
+                    f"LM Studio unreachable at {self.settings.base_url} ({e.reason}). "
+                    "Check that the local server is running (Developer tab > Status)."
                 )
             delay = 0.5 * (2**attempt)
-            log.warning("tentative %d/%d échouée (%s), nouvel essai dans %.1fs", attempt + 1, attempts, last, delay)
+            log.warning("attempt %d/%d failed (%s), retrying in %.1fs", attempt + 1, attempts, last, delay)
             _backoff_sleep(delay)
         assert last is not None
         raise last
@@ -170,22 +170,22 @@ class LMStudioClient:
         try:
             payload = json.loads(raw) if raw else {}
         except json.JSONDecodeError:
-            raise APIError(f"réponse non JSON de {path}: {raw[:200]!r}") from None
-        # LM Studio renvoie parfois HTTP 200 avec un corps d'erreur.
+            raise APIError(f"non-JSON response from {path}: {raw[:200]!r}") from None
+        # LM Studio sometimes returns HTTP 200 with an error body.
         msg = _error_message(payload)
         if msg:
             raise APIError(msg, 200)
         return payload
 
-    # ------------------------------------------------------------------ découverte
+    # ------------------------------------------------------------------ discovery
 
     def list_models(self) -> list[str]:
         data = self._json("GET", "/v1/models", timeout=self.settings.connect_timeout_s * 2)
         return [m["id"] for m in data.get("data", [])]
 
     def detect_endpoints(self) -> EndpointReport:
-        """Détecte les API réellement exposées, sans déclencher de génération."""
-        models = self.list_models()  # lève ServerUnavailableError si le serveur est arrêté
+        """Detects the APIs actually exposed, without triggering a generation."""
+        models = self.list_models()  # raises ServerUnavailableError if the server is stopped
         rest: str | None = None
         for version in ("v1", "v0"):
             try:
@@ -194,8 +194,8 @@ class LMStudioClient:
                 break
             except APIError:
                 continue
-        # Un POST vide sur un endpoint existant renvoie une erreur de *validation*,
-        # sur un endpoint inexistant « Unexpected endpoint or method ».
+        # An empty POST on an existing endpoint returns a *validation* error,
+        # on a missing endpoint "Unexpected endpoint or method".
         anthropic = self._endpoint_exists("/v1/messages")
         return EndpointReport(openai=True, lmstudio_rest=rest, anthropic=anthropic, models=models)
 
@@ -238,41 +238,41 @@ class LMStudioClient:
                 max_context_length=data.get("max_context_length"),
             )
         if info is None:
-            raise APIError(f"modèle « {model} » introuvable dans LM Studio")
+            raise APIError(f"model \"{model}\" not found in LM Studio")
         self._model_info = info
         return info
 
     def verify_model(self) -> ModelInfo:
-        """Vérifie que le modèle configuré est bien le modèle abliterated verrouillé."""
+        """Checks that the configured model is the locked abliterated model."""
         info = self.model_info(refresh=True)
         if self.enforce_lock and self.lock is not None:
             problems = []
             if info.key != self.lock.api_model_id:
                 problems.append(f"id {info.key!r} ≠ {self.lock.api_model_id!r}")
             if info.publisher != self.lock.publisher:
-                problems.append(f"éditeur {info.publisher!r} ≠ {self.lock.publisher!r}")
+                problems.append(f"publisher {info.publisher!r} ≠ {self.lock.publisher!r}")
             if info.quantization != self.lock.quantization:
-                problems.append(f"quantification {info.quantization!r} ≠ {self.lock.quantization!r}")
+                problems.append(f"quantization {info.quantization!r} ≠ {self.lock.quantization!r}")
             if problems:
-                raise ModelMismatchError("modèle non conforme au verrou : " + ", ".join(problems))
+                raise ModelMismatchError("model does not match the lock: " + ", ".join(problems))
         return info
 
     def embed(self, texts: list[str], model: str = "text-embedding-nomic-embed-text-v1.5", batch: int = 32) -> list[list[float]]:
-        """Embeddings locaux (`/v1/embeddings`). Modèle d'embedding distinct : le verrou abliterated (chat) ne s'y
-        applique pas ; la politique réseau (localhost uniquement) s'applique."""
+        """Local embeddings (`/v1/embeddings`). Separate embedding model: the abliterated (chat) lock does not
+        apply to it; the network policy (localhost only) does."""
         out: list[list[float]] = []
         for i in range(0, len(texts), batch):
             part = texts[i:i + batch]
             data = self._json("POST", "/v1/embeddings", {"model": model, "input": part})
             items = sorted(data.get("data", []), key=lambda d: d.get("index", 0))
             if len(items) != len(part):
-                raise APIError(f"embeddings : {len(items)} vecteurs reçus pour {len(part)} textes")
+                raise APIError(f"embeddings: {len(items)} vectors received for {len(part)} texts")
             out.extend(it["embedding"] for it in items)
         return out
 
     def context_length(self) -> int:
         info = self.model_info()
-        return info.loaded_context_length or 4096  # 4096 = défaut LM Studio, prudent
+        return info.loaded_context_length or 4096  # 4096 = LM Studio default, conservative
 
     # ------------------------------------------------------------------ chat
 
@@ -297,11 +297,11 @@ class LMStudioClient:
     def _check_served_model(self, served: str | None) -> None:
         if self.enforce_lock and served and self.lock and served != self.lock.api_model_id:
             raise ModelMismatchError(
-                f"réponse servie par {served!r} au lieu de {self.lock.api_model_id!r} : réponse rejetée"
+                f"answer served by {served!r} instead of {self.lock.api_model_id!r}: answer rejected"
             )
 
     def chat(self, messages: list[Message], **params: Any) -> ChatResult:
-        """Requête de chat non streamée. `params` : temperature, max_tokens, seed, tools…"""
+        """Non-streamed chat request. `params`: temperature, max_tokens, seed, tools…"""
         body, fit = self._build_body(messages, stream=False, params=params)
         t0 = time.perf_counter()
         data = self._json("POST", "/v1/chat/completions", body)
@@ -323,10 +323,10 @@ class LMStudioClient:
         return result
 
     def chat_stream(self, messages: list[Message], **params: Any) -> Iterator[StreamDelta | ChatResult]:
-        """Streaming SSE. Produit des `StreamDelta`, puis un `ChatResult` final.
+        """SSE streaming. Yields `StreamDelta` items, then a final `ChatResult`.
 
-        Interrompre l'itération (Ctrl-C, `close()`) ferme la connexion, ce qui
-        demande à LM Studio d'arrêter la génération.
+        Interrupting the iteration (Ctrl-C, `close()`) closes the connection, which
+        asks LM Studio to stop generating.
         """
         body, fit = self._build_body(messages, stream=True, params=params)
         t0 = time.perf_counter()
@@ -375,7 +375,7 @@ class LMStudioClient:
                         parts.append(text)
                         yield StreamDelta(text)
         except (TimeoutError, socket.timeout):
-            raise RequestTimeoutError(f"flux interrompu : rien reçu pendant {self.settings.timeout_s:.0f} s") from None
+            raise RequestTimeoutError(f"stream interrupted: nothing received for {self.settings.timeout_s:.0f} s") from None
         finally:
             resp.close()
         result = ChatResult(
@@ -394,7 +394,7 @@ class LMStudioClient:
     def _after(self, fit: FitResult, result: ChatResult, stream: bool, tools: list[dict[str, Any]] | None = None) -> None:
         if result.usage.prompt_tokens:
             self.estimator.calibrate(fit.messages, result.usage.prompt_tokens, tools)
-        # Métadonnées uniquement : ni prompt, ni réponse, ni jeton d'authentification.
+        # Metadata only: no prompt, no answer, no authentication token.
         log.info(
             "chat stream=%s model=%s msgs=%d dropped=%d est_prompt=%d prompt=%d completion=%d "
             "finish=%s latency=%.2fs ttft=%s tok/s=%s",
@@ -407,12 +407,12 @@ class LMStudioClient:
 
 
 def _backoff_sleep(seconds: float) -> None:
-    """Pause entre deux tentatives (isolée pour être neutralisable en test)."""
+    """Pause between two attempts (isolated so tests can disable it)."""
     time.sleep(seconds)
 
 
 def _error_message(payload: Any) -> str | None:
-    """Extrait un message d'erreur des formats OpenAI, Anthropic ou LM Studio."""
+    """Extracts an error message from the OpenAI, Anthropic or LM Studio formats."""
     if isinstance(payload, str):
         try:
             payload = json.loads(payload)

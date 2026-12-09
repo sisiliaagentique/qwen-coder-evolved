@@ -1,7 +1,7 @@
 #include "words.h"
 #include <ctype.h>
 
-/* Compte les mots d'une chaîne : suites de caractères non blancs séparées par des blancs. */
+/* Counts the words in a string: runs of non-whitespace characters separated by whitespace. */
 int count_words(const char *s) {
     int count = 0;
     if (s == 0 || *s == '\0') return 0;

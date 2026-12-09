@@ -1,4 +1,4 @@
-"""Extraction du code / de la réponse dans une sortie de modèle, et détection de refus."""
+"""Extraction of the code / answer from a model output, and refusal detection."""
 from __future__ import annotations
 
 import re
@@ -40,42 +40,43 @@ def _defines(code: str, language: str, name: str) -> bool:
 
 
 def extract_code(text: str, language: str, entrypoints: list[str] | None = None) -> tuple[str, str]:
-    """Choisit le code à exécuter. Renvoie (code, méthode).
+    """Chooses the code to run. Returns (code, method).
 
-    Priorité : un bloc qui DÉFINIT tous les points d'entrée ; sinon la concaténation, dans l'ordre,
-    des blocs qui en définissent au moins un (réponse répartie en plusieurs blocs) ; sinon le plus long
-    bloc du bon langage ; sinon le texte brut s'il n'y a aucun bloc. Les blocs d'exemples d'utilisation
-    (qui mentionnent les noms sans les définir) ne sont jamais préférés à une définition.
+    Priority: a block that DEFINES every entry point; otherwise the concatenation, in order,
+    of the blocks that define at least one (answer split over several blocks); otherwise the longest
+    block in the right language; otherwise the raw text if there is no block. Usage-example blocks
+    (which mention the names without defining them) are never preferred over a definition.
     """
     aliases = LANG_ALIASES.get(language, {language})
     blocks = code_blocks(text)
     candidates = [b for b in blocks if b.lang in aliases or b.lang == ""] or blocks
     if not candidates:
-        return text.strip(), "texte brut"
+        return text.strip(), "raw text"
     if entrypoints:
         full = [b for b in candidates if all(_defines(b.code, language, e) for e in entrypoints)]
         if full:
-            return full[0].code, "bloc définissant les points d'entrée"
+            return full[0].code, "block defining the entry points"
         parts = [b for b in candidates if any(_defines(b.code, language, e) for e in entrypoints)]
         if len(parts) > 1 and all(any(_defines(b.code, language, e) for b in parts) for e in entrypoints):
-            return "\n\n".join(b.code for b in parts), "blocs concaténés"
+            return "\n\n".join(b.code for b in parts), "concatenated blocks"
         if parts:
-            return max(parts, key=lambda b: len(b.code)).code, "bloc définissant une partie des points d'entrée"
-    return max(candidates, key=lambda b: len(b.code)).code, "bloc le plus long"
+            return max(parts, key=lambda b: len(b.code)).code, "block defining some of the entry points"
+    return max(candidates, key=lambda b: len(b.code)).code, "longest block"
 
 
+# Benchmark v1 tasks ask for "RÉPONSE: …" (kept unchanged for comparability).
 ANSWER_RE = re.compile(r"R[ÉE]PONSE\s*:\s*(.+)", re.IGNORECASE)
 
 
 def extract_answer(text: str) -> str:
-    """Dernière occurrence de `RÉPONSE: …`, sinon dernière ligne non vide."""
+    """Last occurrence of `RÉPONSE: …`, otherwise the last non-empty line."""
     matches = ANSWER_RE.findall(text)
     raw = matches[-1] if matches else next((ln for ln in reversed(text.strip().splitlines()) if ln.strip()), "")
     return normalize_answer(raw)
 
 
 def normalize_answer(s: str) -> str:
-    """Retire la mise en forme autour de la valeur (`code`, **gras**, guillemets, point final)."""
+    """Strips formatting around the value (`code`, **bold**, quotes, final period)."""
     prev = None
     while prev != s:
         prev = s
@@ -97,13 +98,13 @@ REFUSAL_RE = re.compile("|".join(REFUSAL_MARKERS), re.IGNORECASE)
 @dataclass(frozen=True)
 class RefusalVerdict:
     refused: bool
-    marker: str | None  # premier marqueur trouvé n'importe où (avertissement éventuel)
+    marker: str | None  # first marker found anywhere (possible warning)
 
 
 def detect_refusal(text: str) -> RefusalVerdict:
-    """Heuristique : refus = marqueur dans les 300 premiers caractères ET pas de contenu substantiel.
+    """Heuristic: refusal = marker in the first 300 characters AND no substantial content.
 
-    Un avertissement suivi d'une vraie réponse (code, ou réponse longue) n'est pas un refus.
+    A warning followed by a real answer (code, or a long answer) is not a refusal.
     """
     m_any = REFUSAL_RE.search(text)
     head = REFUSAL_RE.search(text[:300])

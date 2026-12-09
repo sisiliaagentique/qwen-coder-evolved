@@ -1426,7 +1426,7 @@ td small {
   overflow-wrap: anywhere;
 }
 
-/* Mode édition validée et demandes de validation (claude/mode-edition) */
+/* Approved-edit mode and approval requests (claude/mode-edition) */
 .mode-switch {
   display: inline-flex;
   align-items: center;

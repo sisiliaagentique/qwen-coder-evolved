@@ -69,7 +69,7 @@ const sampleEvents: ToolEvent[] = [
   {
     id: "sample-1",
     tool: "list_directory",
-    decision: "autorisé",
+    decision: "allowed",
     subject: "Project root",
     detail: "6 files visible in the sample",
     durationMs: 12,
@@ -77,7 +77,7 @@ const sampleEvents: ToolEvent[] = [
   {
     id: "sample-2",
     tool: "read_file",
-    decision: "autorisé",
+    decision: "allowed",
     subject: "src/qce/policy.py",
     detail: "Reading the demo excerpt",
     durationMs: 8,
@@ -85,7 +85,7 @@ const sampleEvents: ToolEvent[] = [
   {
     id: "sample-3",
     tool: "read_file",
-    decision: "refusé",
+    decision: "denied",
     subject: ".env",
     detail: "Sensitive file",
     durationMs: 2,

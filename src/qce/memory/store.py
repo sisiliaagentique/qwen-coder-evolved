@@ -1,13 +1,13 @@
-"""Mémoire persistante par workspace (étape 7) — SQLite + FTS5.
+"""Per-workspace persistent memory (step 7) — SQLite + FTS5.
 
-- Une base par workspace : `data/memory/<empreinte du workspace>.sqlite` (HORS workspace, ignorée par Git) ;
-  l'agent ne peut ni lire ni modifier ce fichier avec ses outils.
-- Types : preference, decision, task, summary, fact. Provenance obligatoire (qui, d'où, quand).
-- Déduplication sur le contenu normalisé ; expiration configurable par type (ou par souvenir).
-- Jamais de secret : tout contenu ressemblant à une clé, un jeton, un mot de passe ou une clé privée est refusé.
-- Effacement réel : `PRAGMA secure_delete=ON` (pages libérées écrasées), index plein texte mis à jour,
-  `VACUUM` après effacement complet ; vérifiable dans le fichier brut.
-- Journal des opérations (`memory_log`) sans le contenu des souvenirs.
+- One database per workspace: `data/memory/<workspace fingerprint>.sqlite` (OUTSIDE the workspace, ignored by Git);
+  the agent can neither read nor modify this file with its tools.
+- Kinds: preference, decision, task, summary, fact. Provenance required (who, from where, when).
+- Deduplication on normalized content; expiry configurable per kind (or per memory item).
+- Never a secret: any content that looks like a key, a token, a password or a private key is refused.
+- Real erasure: `PRAGMA secure_delete=ON` (freed pages overwritten), full-text index updated,
+  `VACUUM` after a full erase; verifiable in the raw file.
+- Operation log (`memory_log`) without the content of memory items.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from .secrets import find_secrets
 MEMORY_DIR = ROOT / "data" / "memory"
 KINDS = ("preference", "decision", "task", "summary", "fact")
 SOURCES = ("user", "agent", "import")
-# Durée de vie par défaut (jours) ; None = permanent.
+# Default lifetime (days); None = permanent.
 DEFAULT_TTL_DAYS: dict[str, int | None] = {"preference": None, "decision": None, "task": 90, "summary": 30, "fact": 180}
 MAX_CONTENT = 2000
 
@@ -71,11 +71,11 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 
 class MemError(Exception):
-    """Opération mémoire refusée ou invalide (message destiné à l'utilisateur ou au modèle)."""
+    """Memory operation refused or invalid (message meant for the user or the model)."""
 
 
 class SecretRefused(MemError):
-    """Le contenu ressemble à un secret : il n'est jamais mémorisé."""
+    """The content looks like a secret: it is never remembered."""
 
 
 @dataclass
@@ -112,7 +112,7 @@ def normalize(text: str) -> str:
 
 
 def parse_ttl(value: str | int | None) -> int | None:
-    """« 7d », « 12h », « 30 » (jours), « never » ou None (défaut du type)."""
+    """\"7d\", \"12h\", \"30\" (days), \"never\" or None (kind default)."""
     if value is None:
         return None
     if isinstance(value, int):
@@ -122,9 +122,9 @@ def parse_ttl(value: str | int | None) -> int | None:
         return 0
     m = re.fullmatch(r"(\d+)\s*([dhj]?)", v)
     if not m:
-        raise MemError(f"durée invalide : {value} (ex. 7d, 12h, never)")
+        raise MemError(f"invalid lifetime: {value} (e.g. 7d, 12h, never)")
     n = int(m.group(1))
-    return n if m.group(2) in ("", "d", "j") else -n  # négatif = heures
+    return n if m.group(2) in ("", "d", "j") else -n  # negative = hours
 
 
 def _expiry(kind: str, ttl: int | None) -> str | None:
@@ -140,10 +140,10 @@ class MemoryStore:
         self.workspace = Path(os.path.realpath(workspace_root))
         key = hashlib.sha256(str(self.workspace).encode()).hexdigest()[:16]
         base.mkdir(parents=True, exist_ok=True)
-        base = Path(os.path.realpath(base))  # comparaison sur chemins résolus (liens symboliques)
+        base = Path(os.path.realpath(base))  # comparison on resolved paths (symbolic links)
         self.path = base / f"{key}.sqlite"
         if self.workspace == base or self.workspace in self.path.parents:
-            raise ValueError("la base mémoire ne doit pas être dans le workspace")
+            raise ValueError("the memory database must not be inside the workspace")
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA secure_delete=ON")
@@ -163,25 +163,25 @@ class MemoryStore:
         self.db.execute("INSERT INTO memory_log(ts, action, memory_id, details) VALUES (?, ?, ?, ?)",
                         (now().isoformat(timespec="seconds"), action, memory_id, json.dumps(details, ensure_ascii=False)))
 
-    # ------------------------------------------------------------------ écriture
+    # ------------------------------------------------------------------ writing
 
     def add(self, kind: str, content: str, source: str = "user", provenance: str = "", tags: str = "",
             ttl_days: int | None = None, pinned: bool = False) -> tuple[Memory, bool]:
-        """Ajoute un souvenir. Renvoie (souvenir, créé). Doublon → souvenir existant rafraîchi, créé=False."""
+        """Adds a memory item. Returns (item, created). Duplicate → existing item refreshed, created=False."""
         if kind not in KINDS:
-            raise MemError(f"type inconnu : {kind} (types : {', '.join(KINDS)})")
+            raise MemError(f"unknown kind: {kind} (kinds: {', '.join(KINDS)})")
         if source not in SOURCES:
-            raise MemError(f"source inconnue : {source}")
+            raise MemError(f"unknown source: {source}")
         content = content.strip()
         if not content:
-            raise MemError("contenu vide")
+            raise MemError("empty content")
         if len(content) > MAX_CONTENT:
-            raise MemError(f"contenu trop long ({len(content)} > {MAX_CONTENT} caractères) : résume-le")
+            raise MemError(f"content too long ({len(content)} > {MAX_CONTENT} characters): summarize it")
         hits = find_secrets(content + " " + tags)
         if hits:
-            self._log("refus_secret", None, kind=kind, source=source, motifs=hits)
+            self._log("secret_refused", None, kind=kind, source=source, patterns=hits)
             self.db.commit()
-            raise SecretRefused(f"contenu refusé : ressemble à un secret ({', '.join(hits)}). Les secrets ne sont jamais mémorisés.")
+            raise SecretRefused(f"content refused: looks like a secret ({', '.join(hits)}). Secrets are never remembered.")
         norm = normalize(content)
         h = hashlib.sha256(f"{kind}:{norm}".encode()).hexdigest()
         ts = now().isoformat(timespec="seconds")
@@ -190,7 +190,7 @@ class MemoryStore:
             merged = ",".join(sorted({t for t in (existing["tags"] + "," + tags).split(",") if t.strip()}))
             self.db.execute("UPDATE memories SET seen_count = seen_count + 1, updated_at = ?, tags = ? WHERE id = ?",
                             (ts, merged, existing["id"]))
-            self._log("doublon", existing["id"], source=source)
+            self._log("duplicate", existing["id"], source=source)
             self.db.commit()
             return self.get(existing["id"]), False
         cur = self.db.execute(
@@ -199,7 +199,7 @@ class MemoryStore:
             (kind, content, h, ",".join(t.strip() for t in tags.split(",") if t.strip()), int(pinned), source,
              provenance, ts, ts, _expiry(kind, ttl_days)))
         mid = int(cur.lastrowid or 0)
-        self._log("ajout", mid, kind=kind, source=source, provenance=provenance)
+        self._log("add", mid, kind=kind, source=source, provenance=provenance)
         self.db.commit()
         return self.get(mid), True
 
@@ -210,23 +210,23 @@ class MemoryStore:
         if content is not None:
             content = content.strip()
             if not content or len(content) > MAX_CONTENT:
-                raise MemError("contenu vide ou trop long")
+                raise MemError("content empty or too long")
             if find_secrets(content):
-                raise SecretRefused("contenu refusé : ressemble à un secret")
+                raise SecretRefused("content refused: looks like a secret")
             fields["content"] = content
             fields["content_hash"] = hashlib.sha256(f"{kind or m.kind}:{normalize(content)}".encode()).hexdigest()
         if kind is not None:
             if kind not in KINDS:
-                raise MemError(f"type inconnu : {kind}")
+                raise MemError(f"unknown kind: {kind}")
             fields["kind"] = kind
             fields.setdefault("content_hash", hashlib.sha256(f"{kind}:{normalize(m.content)}".encode()).hexdigest())
         if tags is not None:
             if find_secrets(tags):
-                raise SecretRefused("étiquettes refusées : ressemblent à un secret")
+                raise SecretRefused("tags refused: they look like a secret")
             fields["tags"] = ",".join(t.strip() for t in tags.split(",") if t.strip())
         if status is not None:
             if status not in ("active", "done"):
-                raise MemError("statut : active ou done")
+                raise MemError("status: active or done")
             fields["status"] = status
         if pinned is not None:
             fields["pinned"] = int(pinned)
@@ -239,28 +239,28 @@ class MemoryStore:
             self.db.execute(f"UPDATE memories SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
                             (*fields.values(), mid))
         except sqlite3.IntegrityError:
-            raise MemError("un souvenir identique existe déjà") from None
-        self._log("modification", mid, champs=sorted(k for k in fields if k != "updated_at"))
+            raise MemError("an identical memory item already exists") from None
+        self._log("edit", mid, fields=sorted(k for k in fields if k != "updated_at"))
         self.db.commit()
         return self.get(mid)
 
     def delete(self, mid: int) -> None:
         self.get(mid)
         self.db.execute("DELETE FROM memories WHERE id = ?", (mid,))
-        self._log("suppression", mid)
+        self._log("delete", mid)
         self.db.commit()
-        self.compact()  # index plein texte et fichier reconstruits : aucune trace du contenu effacé
+        self.compact()  # full-text index and file rebuilt: no trace of the erased content
 
     def clear(self, kind: str | None = None) -> int:
         q, args = ("DELETE FROM memories WHERE kind = ?", (kind,)) if kind else ("DELETE FROM memories", ())
         n = self.db.execute(q, args).rowcount
-        self._log("effacement", None, kind=kind or "tout", nombre=n)
+        self._log("erase", None, kind=kind or "all", count=n)
         self.db.commit()
         self.compact()
         return n
 
     def compact(self) -> None:
-        """Reconstruit l'index plein texte et le fichier : aucune trace des souvenirs effacés ne subsiste."""
+        """Rebuilds the full-text index and the file: no trace of erased memory items remains."""
         self.db.execute("INSERT INTO memories_fts(memories_fts) VALUES ('rebuild')")
         self.db.commit()
         self.db.execute("VACUUM")
@@ -269,11 +269,11 @@ class MemoryStore:
         n = self.db.execute("DELETE FROM memories WHERE expires_at IS NOT NULL AND expires_at < ?",
                             (now().isoformat(timespec="seconds"),)).rowcount
         if n:
-            self._log("expiration", None, nombre=n)
+            self._log("expiry", None, count=n)
         self.db.commit()
         return n
 
-    # ------------------------------------------------------------------ lecture
+    # ------------------------------------------------------------------ reading
 
     def _row(self, r: sqlite3.Row) -> Memory:
         d = dict(r)
@@ -284,7 +284,7 @@ class MemoryStore:
     def get(self, mid: int) -> Memory:
         r = self.db.execute("SELECT * FROM memories WHERE id = ?", (mid,)).fetchone()
         if r is None:
-            raise MemError(f"souvenir #{mid} introuvable")
+            raise MemError(f"memory item #{mid} not found")
         return self._row(r)
 
     def list(self, kind: str | None = None, status: str | None = None, limit: int = 200) -> list[Memory]:
@@ -323,18 +323,18 @@ class MemoryStore:
                 "memories": [asdict(m) for m in self.list(limit=100_000)]}
 
     def export_markdown(self) -> str:
-        lines = [f"# Mémoire du projet `{self.workspace.name}`", ""]
+        lines = [f"# Project memory `{self.workspace.name}`", ""]
         for kind in KINDS:
             items = self.list(kind=kind, limit=100_000)
             if items:
-                lines += [f"## {kind}", ""] + [f"- #{m.id} {m.content}" + (f" _(tags : {m.tags})_" if m.tags else "")
+                lines += [f"## {kind}", ""] + [f"- #{m.id} {m.content}" + (f" _(tags: {m.tags})_" if m.tags else "")
                                                   + f" — {m.source}, {m.created_at[:10]}" for m in items] + [""]
         return "\n".join(lines)
 
     def import_(self, data: dict[str, Any]) -> tuple[int, int, int]:
-        """Importe un export. Renvoie (ajoutés, doublons, refusés)."""
+        """Imports an export. Returns (added, duplicates, refused)."""
         if data.get("format") != "qce-memory/1":
-            raise MemError("format d'import inconnu")
+            raise MemError("unknown import format")
         added = dup = refused = 0
         for m in data.get("memories", []):
             try:
@@ -347,10 +347,10 @@ class MemoryStore:
                 refused += 1
         return added, dup, refused
 
-    # ------------------------------------------------------------------ contexte pour l'agent
+    # ------------------------------------------------------------------ context for the agent
 
     def context_block(self, query: str = "", budget_chars: int = 1200) -> str:
-        """Souvenirs à injecter dans le prompt : préférences et décisions (épinglées d'abord), puis pertinents."""
+        """Memory items to inject into the prompt: preferences and decisions (pinned first), then relevant ones."""
         chosen: list[Memory] = []
         seen: set[int] = set()
         for m in self.list(kind="preference") + self.list(kind="decision") + (self.search(query, limit=8) if query else []):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Valide les projets de démonstration : tests en échec sur le code bogué, verts avec la correction de référence.
+"""Validates the demo projects: tests fail on the buggy code and pass with the reference fix.
 
-Exécution dans le bac à sable de l'étape 6, sur une copie temporaire dans workspace/.
+Runs in the step 6 sandbox, on a temporary copy inside workspace/.
 """
 from __future__ import annotations
 
@@ -32,17 +32,17 @@ def main() -> int:
             ex = Executor(Workspace(work))
             argv = parse_command(meta["test"])
             buggy = ex.run(argv)
-            time.sleep(1.1)  # make d'Apple compare les dates à la seconde : laisser passer une seconde
+            time.sleep(1.1)  # Apple's make compares timestamps to the second: let one second pass
             fix = meta["reference_fix"]
             target = work / fix["file"]
             text = target.read_text()
-            assert text.count(fix["old"]) == 1, f"{demo.name} : ancre de correction non unique"
+            assert text.count(fix["old"]) == 1, f"{demo.name}: fix anchor is not unique"
             target.write_text(text.replace(fix["old"], fix["new"]))
             fixed = ex.run(argv)
             ok = buggy.returncode != 0 and fixed.returncode == 0
             bad += not ok
-            print(f"{'OK ' if ok else 'KO '} {demo.name:<20} {meta['language']:<11} bogué → code {buggy.returncode} "
-                  f"({buggy.duration_s:.1f} s) ; corrigé → code {fixed.returncode} ({fixed.duration_s:.1f} s)")
+            print(f"{'OK ' if ok else 'KO '} {demo.name:<20} {meta['language']:<11} buggy → code {buggy.returncode} "
+                  f"({buggy.duration_s:.1f} s); fixed → code {fixed.returncode} ({fixed.duration_s:.1f} s)")
             if not ok:
                 print((buggy.stdout + buggy.stderr)[-600:], "\n---\n", (fixed.stdout + fixed.stderr)[-600:])
         finally:

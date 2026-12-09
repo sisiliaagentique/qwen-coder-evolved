@@ -1,5 +1,5 @@
 {
-  "_comment": "Empreinte de référence du modèle original. NE JAMAIS modifier le fichier GGUF. Toute divergence de hash = arrêt et alerte.",
+  "_comment": "Reference fingerprint of the original model. NEVER modify the GGUF file. Any hash mismatch = stop and alert.",
   "publisher": "nyan-ame",
   "repo": "Qwen2.5-Coder-7B-Instruct-Abliterated-GGUF",
   "api_model_id": "qwen2.5-coder-7b-instruct-abliterated",
@@ -13,6 +13,6 @@
   "quantization": "Q4_K_S (GGUF v3, file_type 14)",
   "context_native": 32768,
   "context_loaded_default": 4096,
-  "tool_calling_template": "Hermes-style <tool_call> JSON (présent dans tokenizer.chat_template)",
+  "tool_calling_template": "Hermes-style <tool_call> JSON (present in tokenizer.chat_template)",
   "recorded_at": "2026-11-10T10:12:00+01:00"
 }

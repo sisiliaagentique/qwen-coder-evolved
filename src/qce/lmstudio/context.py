@@ -1,8 +1,8 @@
-"""Contrôle de la fenêtre de contexte.
+"""Context window control.
 
-LM Studio n'expose pas d'endpoint de tokenisation dans l'API OpenAI-compatible :
-on estime donc côté client (prudemment), puis on recale l'estimation sur le
-`usage.prompt_tokens` exact renvoyé par le serveur après chaque requête.
+LM Studio exposes no tokenization endpoint in its OpenAI-compatible API,
+so we estimate client-side (conservatively), then recalibrate the estimate on the
+exact `usage.prompt_tokens` returned by the server after each request.
 """
 from __future__ import annotations
 
@@ -18,18 +18,18 @@ log = logging.getLogger("qce.context")
 
 Message = dict[str, Any]
 
-# Surcoût du template ChatML par message (<|im_start|>role\n … <|im_end|>\n).
+# ChatML template overhead per message (<|im_start|>role\n … <|im_end|>\n).
 PER_MESSAGE_OVERHEAD = 5
-# Préfixe système implicite ajouté par le template Qwen quand aucun système n'est fourni.
+# Implicit system prefix added by the Qwen template when no system message is given.
 TEMPLATE_BASE_OVERHEAD = 30
-# Préambule Hermes « # Tools … <tools></tools> … <tool_call> » (mesuré ≈ 120-150 tokens).
+# Hermes preamble "# Tools … <tools></tools> … <tool_call>" (measured ≈ 120-150 tokens).
 TOOLS_PREAMBLE = 150
 MAX_FACTOR = 3.0
 
 
 @dataclass
 class TokenEstimator:
-    """Estimation prudente : ~3 octets UTF-8 par token, recalée sur les mesures réelles."""
+    """Conservative estimate: ~3 UTF-8 bytes per token, recalibrated on real measurements."""
 
     bytes_per_token: float = 3.0
     factor: float = 1.0
@@ -37,7 +37,7 @@ class TokenEstimator:
     def raw(self, messages: list[Message], tools: list[dict[str, Any]] | None = None) -> int:
         total = TEMPLATE_BASE_OVERHEAD
         if tools:
-            # Le template Hermes ajoute un préambule + le JSON des schémas d'outils.
+            # The Hermes template adds a preamble + the JSON of the tool schemas.
             total += TOOLS_PREAMBLE + math.ceil(len(json.dumps(tools, ensure_ascii=False).encode("utf-8")) / self.bytes_per_token)
         for m in messages:
             content = m.get("content") or ""
@@ -45,7 +45,7 @@ class TokenEstimator:
                 content = str(content)
             total += PER_MESSAGE_OVERHEAD + math.ceil(len(content.encode("utf-8")) / self.bytes_per_token)
             if m.get("tool_calls"):
-                # Les appels d'outils (nom + arguments JSON) font partie du prompt renvoyé au modèle.
+                # Tool calls (name + JSON arguments) are part of the prompt sent back to the model.
                 total += math.ceil(len(json.dumps(m["tool_calls"], ensure_ascii=False).encode("utf-8")) / self.bytes_per_token)
         return total
 
@@ -53,11 +53,11 @@ class TokenEstimator:
         return math.ceil(self.raw(messages, tools) * self.factor)
 
     def calibrate(self, messages: list[Message], actual_prompt_tokens: int, tools: list[dict[str, Any]] | None = None) -> None:
-        """Recale le facteur sur la mesure serveur.
+        """Recalibrates the factor on the server measurement.
 
-        Sous-estimer est dangereux (dépassement de contexte) : on remonte immédiatement.
-        Surestimer coûte seulement du contexte : on redescend progressivement.
-        Borné à [1, MAX_FACTOR] pour qu'une mesure aberrante ne bloque pas la session.
+        Underestimating is risky (context overflow): raise it immediately.
+        Overestimating only costs context: lower it gradually.
+        Bounded to [1, MAX_FACTOR] so an outlier measurement cannot block the session.
         """
         raw = self.raw(messages, tools)
         if raw <= 0 or actual_prompt_tokens <= 0:
@@ -84,13 +84,13 @@ def fit_messages(
     min_completion_tokens: int = 64,
     tools: list[dict[str, Any]] | None = None,
 ) -> FitResult:
-    """Tronque l'historique (plus anciens d'abord) pour tenir dans la fenêtre.
+    """Truncates the history (oldest first) to fit in the window.
 
-    Toujours conservés : le message système initial et le dernier message.
-    `max_tokens` est réduit si nécessaire, jamais sous `min_completion_tokens`.
+    Always kept: the initial system message and the last message.
+    `max_tokens` is reduced if needed, never below `min_completion_tokens`.
     """
     if not messages:
-        raise ValueError("aucun message")
+        raise ValueError("no messages")
     budget = int(context_length * safety_margin)
     head = [messages[0]] if messages[0].get("role") == "system" else []
     body = messages[len(head):]
@@ -102,10 +102,10 @@ def fit_messages(
             break
         if len(body) <= 1:
             raise ContextOverflowError(
-                f"prompt estimé à {est} tokens, fenêtre utilisable {budget} "
-                f"(contexte chargé {context_length}). Raccourcis le message ou augmente le contexte."
+                f"prompt estimated at {est} tokens, usable window {budget} "
+                f"(loaded context {context_length}). Shorten the message or increase the context."
             )
-        # Retire le plus ancien échange ; évite de laisser une réponse assistant orpheline en tête.
+        # Remove the oldest exchange; avoid leaving an orphan assistant answer at the top.
         body = body[1:]
         dropped += 1
         while len(body) > 1 and body[0].get("role") in {"assistant", "tool"}:
@@ -113,7 +113,7 @@ def fit_messages(
             dropped += 1
     effective_max = min(max_tokens, budget - est)
     if dropped:
-        log.info("contexte: %d message(s) ancien(s) retiré(s)", dropped)
+        log.info("context: %d old message(s) removed", dropped)
     if effective_max < max_tokens:
-        log.info("contexte: max_tokens réduit %d -> %d", max_tokens, effective_max)
+        log.info("context: max_tokens reduced %d -> %d", max_tokens, effective_max)
     return FitResult(candidate, dropped, est, effective_max)

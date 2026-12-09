@@ -1,5 +1,5 @@
 export type ToolDecision =
-  "autorisé" | "refusé" | "invalide" | "erreur" | "répété";
+  "allowed" | "denied" | "invalid" | "error" | "repeated";
 
 export interface ToolEvent {
   id: string;
@@ -40,7 +40,7 @@ export interface Conversation {
 
 export type AgentMode = "read" | "edit";
 
-/** Demande de validation émise par le moteur (écriture avec diff, ou commande « à valider »). */
+/** Approval request issued by the engine (write with a diff, or an "ask" command). */
 export interface ApprovalRequest {
   id: number;
   kind: "write" | "command";

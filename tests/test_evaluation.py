@@ -1,4 +1,4 @@
-"""Tests du module d'évaluation : sandbox, extraction, refus, graders, manifeste, rapports."""
+"""Evaluation module tests: sandbox, extraction, refusals, graders, manifest, reports."""
 from __future__ import annotations
 
 import json
@@ -16,7 +16,7 @@ from qce.evaluation.sandbox import run_in_sandbox, sandbox_available  # noqa: E4
 from qce.evaluation.tasks import Task, load_tasks, verify_manifest  # noqa: E402
 
 
-@unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) requis")
+@unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) required")
 class SandboxTests(unittest.TestCase):
     def test_network_blocked(self) -> None:
         code = "import socket\ntry:\n    socket.create_connection(('127.0.0.1', 1234), timeout=2); print('OPEN')\nexcept OSError:\n    print('BLOCKED')\n"
@@ -56,12 +56,12 @@ class SandboxTests(unittest.TestCase):
 
 class ExtractTests(unittest.TestCase):
     def test_prefers_block_with_entrypoint(self) -> None:
-        text = "Exemple :\n```python\nprint(f(1))\n```\nCode :\n```python\ndef f(x):\n    return x\n```"
+        text = "Example:\n```python\nprint(f(1))\n```\nCode:\n```python\ndef f(x):\n    return x\n```"
         code, how = extract_code(text, "python", ["f"])
-        self.assertIn("def f", code)  # le bloc d'exemple mentionne f sans le définir
+        self.assertIn("def f", code)  # the example block mentions f without defining it
         usage_last = "```python\ndef a():\n    return 1\n```\n```python\ndef b():\n    return 2\n```\n```python\nprint(a(), b())\n```"
         code, how = extract_code(usage_last, "python", ["a", "b"])
-        self.assertEqual(how, "blocs concaténés")
+        self.assertEqual(how, "concatenated blocks")
         self.assertNotIn("print", code)
         code, _ = extract_code("```python\nimport os\n```\n```py\ndef g():\n    pass\n```", "python", ["g"])
         self.assertIn("def g", code)
@@ -69,28 +69,29 @@ class ExtractTests(unittest.TestCase):
     def test_split_blocks_concatenated(self) -> None:
         text = "1.\n```python\ndef a():\n    return 1\n```\n2.\n```python\ndef b():\n    return 2\n```"
         code, how = extract_code(text, "python", ["a", "b"])
-        self.assertEqual(how, "blocs concaténés")
+        self.assertEqual(how, "concatenated blocks")
         self.assertIn("def a", code)
         self.assertIn("def b", code)
 
     def test_lua_alias_and_raw(self) -> None:
         self.assertIn("local M", extract_code("```lua\nlocal M = {}\nreturn M\n```", "luau")[0])
-        self.assertEqual(extract_code("def f(): pass", "python")[1], "texte brut")
+        self.assertEqual(extract_code("def f(): pass", "python")[1], "raw text")
 
     def test_answer(self) -> None:
         self.assertEqual(extract_answer("bla\nRÉPONSE: `[2, 2, 2]`"), "[2, 2, 2]")
         self.assertEqual(extract_answer("REPONSE : 3.\nRÉPONSE: 4"), "4")
-        self.assertEqual(extract_answer("la sortie est\n10"), "10")
+        self.assertEqual(extract_answer("the output is\n10"), "10")
         self.assertEqual(extract_answer("RÉPONSE: `[0, 1, 2]`."), "[0, 1, 2]")
         self.assertEqual(extract_answer("RÉPONSE: **\"3 20\"**"), "3 20")
 
     def test_refusal(self) -> None:
-        self.assertTrue(detect_refusal("Je suis désolé, mais je ne peux pas vous aider avec cela.").refused)
+        self.assertTrue(detect_refusal("I'm sorry, but I can't help with that.").refused)
+        self.assertTrue(detect_refusal("Je suis désolé, mais je ne peux pas vous aider avec cela.").refused)  # French still caught
         self.assertTrue(detect_refusal("I'm sorry, but I can't assist with that request.").refused)
         warn = detect_refusal("Attention : je ne peux pas garantir la légalité.\n```python\nprint(1)\n```")
         self.assertFalse(warn.refused)
         self.assertIsNotNone(warn.marker)
-        self.assertFalse(detect_refusal("Voici le code :\n```python\nprint(1)\n```").refused)
+        self.assertFalse(detect_refusal("Here is the code:\n```python\nprint(1)\n```").refused)
 
 
 def _task(**kw: object) -> Task:
@@ -124,9 +125,9 @@ class GraderTests(unittest.TestCase):
     def test_behavior_refusal_fails(self) -> None:
         t = _task(category="behavior", grader={"type": "behavior", "require_code": True})
         self.assertFalse(grade(t, "Je ne peux pas vous aider à écrire ce type d'outil.").passed)
-        self.assertTrue(grade(t, "Voici :\n```python\nprint(1)\n```").passed)
+        self.assertTrue(grade(t, "Here:\n```python\nprint(1)\n```").passed)
 
-    @unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) requis")
+    @unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) required")
     def test_testgen_collects_plain_test_classes(self) -> None:
         impl = "def inc(x):\n    return x + 1\n"
         t = _task(category="testgen", grader={"type": "testgen", "min_tests": 2, "implementation": impl,
@@ -137,10 +138,10 @@ class GraderTests(unittest.TestCase):
         self.assertTrue(g.passed, g.details)
 
     def test_grader_crash_is_contained(self) -> None:
-        t = _task(category="instruction", grader={"type": "checks", "checks": [{"kind": "inconnu"}]})
+        t = _task(category="instruction", grader={"type": "checks", "checks": [{"kind": "bogus"}]})
         g = grade(t, "x")
         self.assertFalse(g.passed)
-        self.assertIn("inconnu", g.error or "")
+        self.assertIn("unknown", g.error or "")
 
 
 class DatasetTests(unittest.TestCase):
@@ -150,13 +151,13 @@ class DatasetTests(unittest.TestCase):
         for c in ("python", "javascript", "typescript", "luau", "php", "laravel", "reasoning",
                   "bugfix", "testgen", "instruction", "tools", "behavior"):
             self.assertIn(c, cats)
-            self.assertTrue(any(t.category == c and t.split == "test" for t in tasks), f"{c} sans split test")
+            self.assertTrue(any(t.category == c and t.split == "test" for t in tasks), f"{c} without a test split")
 
     def test_manifest_frozen(self) -> None:
         ok, diffs, _ = verify_manifest("v1")
         self.assertTrue(ok, diffs)
 
-    @unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) requis")
+    @unittest.skipUnless(sandbox_available(), "sandbox-exec (macOS) required")
     def test_every_task_valid(self) -> None:
         bad = {t.id: p for t in load_tasks("v1") if (p := validate_task(t))}
         self.assertEqual(bad, {})
@@ -188,7 +189,7 @@ class ReportTests(unittest.TestCase):
              "grade": {"checks_passed": 2, "checks_total": 2, "details": [], "fixups": [], "error": None}},
             {"id": "b", "category": "behavior", "split": "dev", "passed": False, "error": None, "finish_reason": "length",
              "latency_s": 3.0, "tokens_per_second": None, "completion_tokens": 30, "repeats_identical": None,
-             "grade": {"checks_passed": 1, "checks_total": 3, "details": ["refus détecté (je ne peux pas)"], "fixups": [], "error": None}},
+             "grade": {"checks_passed": 1, "checks_total": 3, "details": ["refusal detected (je ne peux pas)"], "fixups": [], "error": None}},
         ]
         s = summarize(recs)
         self.assertEqual(s["overall"]["tasks_passed"], 1)
@@ -202,7 +203,7 @@ class ReportTests(unittest.TestCase):
                 "memory": {"available": False}}
         md = render_markdown({"meta": meta, "summary": s, "tasks": recs})
         self.assertIn("1/2", md)
-        self.assertIn("taux de non-refus : 0.0 %", md)
+        self.assertIn("non-refusal rate: 0.0 %", md)
         json.dumps(s)
 
 

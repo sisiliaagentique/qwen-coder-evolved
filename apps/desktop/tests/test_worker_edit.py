@@ -1,6 +1,6 @@
-"""Mode édition du bureau : chaque écriture passe par une trame `approval` et une décision humaine explicite.
+"""Desktop edit mode: every write goes through an `approval` frame and an explicit human decision.
 
-Exécute le vrai `worker.py` contre un faux serveur LM Studio (déterministe, hors ligne).
+Runs the real `worker.py` against a fake LM Studio server (deterministic, offline).
 """
 from __future__ import annotations
 
@@ -28,19 +28,19 @@ def tool_call(name: str, **args: Any) -> dict[str, Any]:
 
 
 def scripted(server: FakeServer, replies: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Le faux modèle renvoie les réponses dans l'ordre et mémorise les requêtes (outils proposés)."""
+    """The fake model returns the answers in order and records the requests (tools offered)."""
     seen: list[dict[str, Any]] = []
 
     def route(handler: Any, body: dict[str, Any]) -> None:
         seen.append(body)
-        handler.send_json(replies.pop(0) if replies else completion("terminé"))
+        handler.send_json(replies.pop(0) if replies else completion("finished"))
 
     server.routes[("POST", "/v1/chat/completions")] = route
     return seen
 
 
 def run(server: FakeServer, root: Path, decisions: list[Any], **request: Any) -> list[dict[str, Any]]:
-    """Lance le worker, répond aux trames `approval` avec `decisions` (None = fermer le canal)."""
+    """Starts the worker, answers `approval` frames with `decisions` (None = close the channel)."""
     st = root.stat()
     env = dict(os.environ, LMSTUDIO_BASE_URL=server.url, LMSTUDIO_MODEL=MODEL, LMSTUDIO_API_TOKEN="",
                QCE_TIMEOUT_S="5", QCE_SYSTEM_PROMPT="")
@@ -70,7 +70,7 @@ def run(server: FakeServer, root: Path, decisions: list[Any], **request: Any) ->
 class EditModeTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self.tmp.name).resolve() / "projet"
+        self.root = Path(self.tmp.name).resolve() / "project"
         self.root.mkdir()
         self.base = Path(self.tmp.name)
 
@@ -79,29 +79,29 @@ class EditModeTest(unittest.TestCase):
 
     def test_approved_write_creates_file_and_is_undoable(self) -> None:
         with FakeServer() as srv:
-            scripted(srv, [tool_call("create_file", path="notes.txt", content="Bonjour\n"), completion("Fichier créé.")])
-            frames = run(srv, self.root, [{"id": 1, "approve": True, "comment": ""}], question="Crée notes.txt",
+            scripted(srv, [tool_call("create_file", path="notes.txt", content="Hello\n"), completion("File created.")])
+            frames = run(srv, self.root, [{"id": 1, "approve": True, "comment": ""}], question="Create notes.txt",
                          mode="edit")
         approval = next(f["request"] for f in frames if f["kind"] == "approval")
         self.assertEqual((approval["kind"], approval["path"]), ("write", "notes.txt"))
-        self.assertIn("+Bonjour", approval["diff"])
+        self.assertIn("+Hello", approval["diff"])
         result = frames[-1]["data"]
         self.assertEqual((result["mode"], [c["path"] for c in result["changes"]]), ("edit", ["notes.txt"]))
-        self.assertEqual((self.root / "notes.txt").read_text(), "Bonjour\n")
+        self.assertEqual((self.root / "notes.txt").read_text(), "Hello\n")
 
     def test_refused_closed_or_mismatched_decision_writes_nothing(self) -> None:
         for decision in ({"id": 1, "approve": False, "comment": "non"}, None, {"id": 99, "approve": True, "comment": ""},
                          {"id": 1, "approve": "true", "comment": ""}):
             with FakeServer() as srv:
                 scripted(srv, [tool_call("create_file", path="x.txt", content="x"), completion("ok")])
-                frames = run(srv, self.root, [decision], question="Crée x.txt", mode="edit")
+                frames = run(srv, self.root, [decision], question="Create x.txt", mode="edit")
             self.assertEqual(frames[-1]["kind"], "result", decision)
             self.assertFalse((self.root / "x.txt").exists(), decision)
 
     def test_read_mode_exposes_no_write_tool(self) -> None:
         with FakeServer() as srv:
-            seen = scripted(srv, [completion("Lecture seule.")])
-            run(srv, self.root, [], question="Crée x.txt")
+            seen = scripted(srv, [completion("Read only.")])
+            run(srv, self.root, [], question="Create x.txt")
         tools = {t["function"]["name"] for t in seen[0].get("tools", [])}
         self.assertFalse(tools & {"create_file", "edit_file", "run_command"})
         self.assertIn("read_file", tools)
@@ -123,18 +123,18 @@ class EditModeTest(unittest.TestCase):
         target = outside / "x.txt"
         with FakeServer() as srv:
             scripted(srv, [tool_call("create_file", path=str(target), content=""),
-                           tool_call("run_command", command=f"touch {target}"), completion("Rien n’a été fait.")])
-            frames = run(srv, self.root, [], question="Crée x.txt dans Téléchargements", mode="edit", commands=True)
+                           tool_call("run_command", command=f"touch {target}"), completion("Nothing was done.")])
+            frames = run(srv, self.root, [], question="Create x.txt in Downloads", mode="edit", commands=True)
         decisions = [f["event"]["decision"] for f in frames if f["kind"] == "tool"]
-        self.assertEqual(decisions, ["refusé", "refusé"])
-        self.assertFalse(any(f["kind"] == "approval" for f in frames))  # jamais présenté : refusé par la politique
+        self.assertEqual(decisions, ["denied", "denied"])
+        self.assertFalse(any(f["kind"] == "approval" for f in frames))  # never shown: denied by the policy
         self.assertFalse(target.exists())
 
     def test_execution_report_distinguishes_executed_and_proposed(self) -> None:
         with FakeServer() as srv:
             scripted(srv, [tool_call("run_command", command="ls"),
-                           completion("Fait. Tu peux aussi lancer :\n```bash\nrm -rf build\n```")])
-            frames = run(srv, self.root, [], question="Liste les fichiers", mode="edit", commands=True)
+                           completion("Done. You can also run:\n```bash\nrm -rf build\n```")])
+            frames = run(srv, self.root, [], question="List the files", mode="edit", commands=True)
         data = frames[-1]["data"]
         self.assertEqual([e["command"] for e in data["execution"]["executed"]], ["ls"])
         self.assertEqual(data["execution"]["proposed_only"], ["rm -rf build"])
@@ -143,8 +143,8 @@ class EditModeTest(unittest.TestCase):
 
     def test_claimed_action_without_tool_is_flagged(self) -> None:
         with FakeServer() as srv:
-            scripted(srv, [completion("Le fichier a été créé avec succès."), completion("Le fichier a été créé avec succès.")])
-            frames = run(srv, self.root, [], question="Crée a.txt", mode="edit")
+            scripted(srv, [completion("The file was created successfully."), completion("The file was created successfully.")])
+            frames = run(srv, self.root, [], question="Create a.txt", mode="edit")
         self.assertIn("claims an action that did NOT happen", frames[-1]["data"]["answer"])
         self.assertFalse((self.root / "a.txt").exists())
 
@@ -157,7 +157,7 @@ class EditModeTest(unittest.TestCase):
                 [{"model": MODEL, "choices": [{"delta": {"content": "```bash\ntouch ~/Downloads/x.txt\n```"}}]}])
             out = subprocess.run([sys.executable, "-I", "-B", str(WORKER)], env=env, text=True, capture_output=True,
                                  input=json.dumps({"v": 1, "op": "chat", "run_id": "c", "messages": [
-                                     {"role": "user", "content": "crée un fichier dans téléchargements"}]}) + "\n", timeout=30)
+                                     {"role": "user", "content": "create a file in downloads"}]}) + "\n", timeout=30)
         data = json.loads(out.stdout.splitlines()[-1])["data"]
         self.assertIn("no action was performed", data["answer"])
         self.assertEqual(data["execution"]["proposed_only"], ["touch ~/Downloads/x.txt"])

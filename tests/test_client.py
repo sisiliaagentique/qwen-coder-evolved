@@ -1,4 +1,4 @@
-"""Tests hors ligne du client LM Studio (faux serveur local)."""
+"""Offline tests of the LM Studio client (fake local server)."""
 from __future__ import annotations
 
 import io
@@ -31,7 +31,7 @@ from qce.lmstudio import (  # noqa: E402
 )
 
 LOCK = ModelLock(api_model_id=MODEL, publisher="nyan-ame", quantization="Q4_K_S")
-USER = [{"role": "user", "content": "salut"}]
+USER = [{"role": "user", "content": "hi"}]
 
 
 def _close_qce_handlers() -> None:
@@ -54,7 +54,7 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
-@mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)  # pas d'attente réelle du backoff
+@mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)  # no real backoff wait
 class ClientTests(unittest.TestCase):
     def test_list_and_detect_endpoints(self) -> None:
         with FakeServer() as srv:
@@ -62,7 +62,7 @@ class ClientTests(unittest.TestCase):
             ep = c.detect_endpoints()
             self.assertEqual(ep.models, [MODEL])
             self.assertEqual(ep.lmstudio_rest, "v1")
-            self.assertFalse(ep.anthropic)  # route absente -> « Unexpected endpoint »
+            self.assertFalse(ep.anthropic)  # missing route -> "Unexpected endpoint"
             srv.routes[("POST", "/v1/messages")] = lambda h, b: h.send_json(
                 {"type": "error", "error": {"type": "invalid_request_error", "message": "max_tokens: Required"}}, 400)
             self.assertTrue(c.detect_endpoints().anthropic)
@@ -77,7 +77,7 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(body["seed"], 7)
             self.assertEqual(body["temperature"], 0)
             self.assertEqual(body["min_p"], 0.05)
-            self.assertNotIn("system", [m["role"] for m in body["messages"]])  # pas de système injecté
+            self.assertNotIn("system", [m["role"] for m in body["messages"]])  # no system message injected
 
     def test_http_200_with_error_body(self) -> None:
         with FakeServer() as srv:
@@ -94,10 +94,10 @@ class ClientTests(unittest.TestCase):
                 if state["n"] < 3:
                     h.send_json({"error": "busy"}, 503)
                 else:
-                    h.send_json(completion("ok après retry"))
+                    h.send_json(completion("ok after retry"))
 
             srv.routes[("POST", "/v1/chat/completions")] = flaky
-            self.assertEqual(make_client(srv.url).chat(USER).content, "ok après retry")
+            self.assertEqual(make_client(srv.url).chat(USER).content, "ok after retry")
             self.assertEqual(state["n"], 3)
 
     def test_retry_limited(self) -> None:
@@ -117,7 +117,7 @@ class ClientTests(unittest.TestCase):
 
     def test_server_unavailable(self) -> None:
         c = make_client(f"http://127.0.0.1:{free_port()}", max_retries=1)
-        with self.assertRaisesRegex(ServerUnavailableError, "injoignable"):
+        with self.assertRaisesRegex(ServerUnavailableError, "unreachable"):
             c.list_models()
 
     def test_timeout_not_retried(self) -> None:
@@ -132,7 +132,7 @@ class ClientTests(unittest.TestCase):
     def test_network_policy(self) -> None:
         with self.assertRaises(NetworkPolicyError):
             make_client("http://example.com:1234")
-        make_client("http://example.com:1234", allow_network=True)  # autorisé explicitement
+        make_client("http://example.com:1234", allow_network=True)  # explicitly allowed
 
     def test_auth_header_only_when_token(self) -> None:
         with FakeServer() as srv:
@@ -144,7 +144,7 @@ class ClientTests(unittest.TestCase):
 
 @mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)
 class AbliteratedLockTests(unittest.TestCase):
-    """Directive n°1 : ne jamais travailler silencieusement avec un autre modèle."""
+    """Directive #1: never silently work with another model."""
 
     def test_verify_model_ok(self) -> None:
         with FakeServer() as srv:
@@ -157,10 +157,10 @@ class AbliteratedLockTests(unittest.TestCase):
                 srv.routes[("GET", "/api/v1/models")] = lambda h, b, p=pub, q=quant: h.send_json(lmstudio_models(p, q))
                 with self.assertRaises(ModelMismatchError):
                     make_client(srv.url).verify_model()
-                make_client(srv.url, enforce_lock=False).verify_model()  # opt-out explicite
+                make_client(srv.url, enforce_lock=False).verify_model()  # explicit opt-out
 
     def test_response_from_other_model_rejected(self) -> None:
-        # LM Studio remplace silencieusement un id inconnu par le modèle chargé.
+        # LM Studio silently replaces an unknown id with the loaded model.
         with FakeServer() as srv:
             srv.routes[("POST", "/v1/chat/completions")] = lambda h, b: h.send_json(completion(model="qwen2.5-coder-7b-instruct"))
             with self.assertRaises(ModelMismatchError):
@@ -169,7 +169,7 @@ class AbliteratedLockTests(unittest.TestCase):
     def test_stream_from_other_model_rejected(self) -> None:
         with FakeServer() as srv:
             srv.routes[("POST", "/v1/chat/completions")] = lambda h, b: h.send_sse(
-                [{"model": "autre", "choices": [{"delta": {"content": "x"}}]}])
+                [{"model": "other", "choices": [{"delta": {"content": "x"}}]}])
             with self.assertRaises(ModelMismatchError):
                 list(make_client(srv.url).chat_stream(USER))
 
@@ -177,7 +177,7 @@ class AbliteratedLockTests(unittest.TestCase):
 @mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)
 class StreamingTests(unittest.TestCase):
     def test_stream_text_and_usage(self) -> None:
-        chunks = [{"model": MODEL, "choices": [{"delta": {"content": t}}]} for t in ("Bon", "jour", " !")]
+        chunks = [{"model": MODEL, "choices": [{"delta": {"content": t}}]} for t in ("Hel", "lo", " !")]
         chunks.append({"model": MODEL, "choices": [{"delta": {}, "finish_reason": "stop"}]})
         chunks.append({"model": MODEL, "choices": [], "usage": {"prompt_tokens": 20, "completion_tokens": 30}})
         with FakeServer() as srv:
@@ -189,8 +189,8 @@ class StreamingTests(unittest.TestCase):
         final = events[-1]
         self.assertIsInstance(final, ChatResult)
         assert isinstance(final, ChatResult)
-        self.assertEqual(deltas, ["Bon", "jour", " !"])
-        self.assertEqual(final.content, "Bonjour !")
+        self.assertEqual(deltas, ["Hel", "lo", " !"])
+        self.assertEqual(final.content, "Hello !")
         self.assertEqual((final.usage.prompt_tokens, final.usage.completion_tokens), (20, 30))
         self.assertEqual(final.finish_reason, "stop")
         self.assertIsNotNone(final.time_to_first_token_s)
@@ -226,7 +226,7 @@ class LoggingTests(unittest.TestCase):
             root.removeHandler(h)
         log_dir = Path(tempfile.mkdtemp())
         setup_logging(log_dir, "DEBUG")
-        secret_prompt = "MOT_DE_PASSE_ULTRA_SECRET_42"
+        secret_prompt = "ULTRA_SECRET_PASSWORD_42"
         try:
             with FakeServer() as srv:
                 srv.routes[("POST", "/v1/chat/completions")] = lambda h, b: h.send_json(completion("REPONSE_PRIVEE_99"))
@@ -255,7 +255,7 @@ class CLITests(unittest.TestCase):
             env = {"LMSTUDIO_BASE_URL": srv.url, "QCE_LOG_DIR": tempfile.mkdtemp()}
             out = io.StringIO()
             with mock.patch.dict("os.environ", env), redirect_stdout(out):
-                code = cli.main(["chat", "--no-stream", "écris hello world"])
+                code = cli.main(["chat", "--no-stream", "write hello world"])
         self.assertEqual(code, 0)
         self.assertIn("print('hi')", out.getvalue())
         _close_qce_handlers()

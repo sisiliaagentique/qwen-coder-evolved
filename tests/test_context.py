@@ -1,4 +1,4 @@
-"""Tests du contrôle de contexte."""
+"""Context control tests."""
 from __future__ import annotations
 
 import sys
@@ -26,7 +26,7 @@ class ContextTests(unittest.TestCase):
         r = fit_messages(msgs, 4096, 512, TokenEstimator())
         self.assertEqual(r.messages[0]["role"], "system")
         self.assertEqual(r.messages[-1], msgs[-1])
-        self.assertEqual(r.messages[1]["role"], "user")  # jamais d'assistant orphelin en tête
+        self.assertEqual(r.messages[1]["role"], "user")  # never an orphan assistant message at the top
         self.assertGreater(r.dropped, 0)
         self.assertLessEqual(r.estimated_prompt_tokens + r.max_tokens, int(4096 * 0.95))
 
@@ -42,11 +42,11 @@ class ContextTests(unittest.TestCase):
     def test_calibration_never_below_one(self) -> None:
         e = TokenEstimator()
         m = [msg("user", 300)]
-        e.calibrate(m, 10)  # le serveur compte moins : on reste prudent
+        e.calibrate(m, 10)  # the server counts fewer: stay conservative
         self.assertEqual(e.factor, 1.0)
-        e.calibrate(m, e.raw(m) * 2)  # le serveur compte plus : on s'aligne
+        e.calibrate(m, e.raw(m) * 2)  # the server counts more: align with it
         self.assertGreaterEqual(e.estimate(m), e.raw(m) * 2)
-        e.calibrate(m, e.raw(m) * 50)  # mesure aberrante : facteur borné
+        e.calibrate(m, e.raw(m) * 50)  # outlier measurement: bounded factor
         self.assertEqual(e.factor, 3.0)
 
     def test_tools_counted(self) -> None:

@@ -1,8 +1,8 @@
-"""Outils en lecture seule : lister, lire, rechercher, inspecter Git.
+"""Read-only tools: list, read, search, inspect Git.
 
-Aucun de ces outils n'écrit. Git est appelé avec une liste FERMÉE d'actions, des options qui
-neutralisent tout ce qu'un dépôt pourrait exécuter (hooks, fsmonitor, pager, diff externe, textconv),
-sans configuration globale, et sous `sandbox-exec` interdisant toute écriture et le réseau.
+None of these tools writes. Git is called with a CLOSED list of actions, options that
+neutralize anything a repository could run (hooks, fsmonitor, pager, external diff, textconv),
+without global configuration, and under `sandbox-exec` forbidding any write and the network.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from ..permissions import SKIP_DIRS, AccessDenied, Workspace
 
 
 class ToolError(Exception):
-    """Erreur d'exécution ou d'arguments, renvoyée au modèle comme résultat d'outil."""
+    """Execution or argument error, sent back to the model as a tool result."""
 
 
 @dataclass(frozen=True)
@@ -36,20 +36,20 @@ class Tool:
         return {"type": "function", "function": {"name": self.name, "description": self.description, "parameters": self.parameters}}
 
 
-# --------------------------------------------------------------------------- validation des arguments
+# --------------------------------------------------------------------------- argument validation
 
 
 def validate_args(tool: Tool, args: Any) -> dict[str, Any]:
-    """Validation stricte (sous-ensemble de JSON Schema) avec coercition sûre des entiers/booléens en texte."""
+    """Strict validation (subset of JSON Schema) with safe coercion of integers/booleans written as text."""
     if not isinstance(args, dict):
-        raise ToolError("les arguments doivent être un objet JSON")
+        raise ToolError("arguments must be a JSON object")
     props: dict[str, Any] = tool.parameters.get("properties", {})
     unknown = sorted(set(args) - set(props))
     if unknown:
-        raise ToolError(f"argument(s) inconnu(s) : {', '.join(unknown)} (attendus : {', '.join(props)})")
+        raise ToolError(f"unknown argument(s): {', '.join(unknown)} (expected: {', '.join(props)})")
     for req in tool.parameters.get("required", []):
         if req not in args:
-            raise ToolError(f"argument obligatoire manquant : {req}")
+            raise ToolError(f"missing required argument: {req}")
     out: dict[str, Any] = {}
     for key, val in args.items():
         spec = props[key]
@@ -58,29 +58,29 @@ def validate_args(tool: Tool, args: Any) -> dict[str, Any]:
             if isinstance(val, str) and re.fullmatch(r"-?\d+", val.strip()):
                 val = int(val)
             if not isinstance(val, int) or isinstance(val, bool):
-                raise ToolError(f"{key} doit être un entier")
+                raise ToolError(f"{key} must be an integer")
             if "minimum" in spec and val < spec["minimum"]:
-                raise ToolError(f"{key} doit être ≥ {spec['minimum']}")
+                raise ToolError(f"{key} must be ≥ {spec['minimum']}")
             if "maximum" in spec and val > spec["maximum"]:
-                val = spec["maximum"]  # plafonné plutôt que refusé
+                val = spec["maximum"]  # capped rather than refused
         elif typ == "boolean":
             if isinstance(val, str) and val.lower() in {"true", "false"}:
                 val = val.lower() == "true"
             if not isinstance(val, bool):
-                raise ToolError(f"{key} doit être un booléen")
+                raise ToolError(f"{key} must be a boolean")
         elif typ == "string":
             if not isinstance(val, str):
-                raise ToolError(f"{key} doit être une chaîne")
-            max_len = int(spec.get("maxLength", 500))  # 500 par défaut (chemins, requêtes) ; contenu : voir schéma
+                raise ToolError(f"{key} must be a string")
+            max_len = int(spec.get("maxLength", 500))  # 500 by default (paths, queries); content: see schema
             if len(val) > max_len:
-                raise ToolError(f"{key} trop long ({len(val)} caractères, {max_len} max)")
+                raise ToolError(f"{key} too long ({len(val)} characters, {max_len} max)")
         if "enum" in spec and val not in spec["enum"]:
-            raise ToolError(f"{key} doit valoir l'une de : {', '.join(map(str, spec['enum']))}")
+            raise ToolError(f"{key} must be one of: {', '.join(map(str, spec['enum']))}")
         out[key] = val
     return out
 
 
-# --------------------------------------------------------------------------- utilitaires
+# --------------------------------------------------------------------------- utilities
 
 
 def _is_binary(path: Path) -> bool:
@@ -94,7 +94,7 @@ def _clip(line: str, n: int) -> str:
 
 
 def _walk(ws: Workspace, start: Path) -> Any:
-    """Parcours sans suivre les liens symboliques, en sautant les dossiers lourds ou sensibles."""
+    """Walk without following symbolic links, skipping heavy or sensitive folders."""
     for dirpath, dirnames, filenames in os.walk(start, followlinks=False):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not ws.is_sensitive(Path(dirpath, d)))
         for name in sorted(filenames):
@@ -102,7 +102,7 @@ def _walk(ws: Workspace, start: Path) -> Any:
 
 
 def suggest_paths(ws: Workspace, path: str, limit: int = 5) -> str:
-    """Suggestions « vouliez-vous dire » : fichiers du même nom ailleurs dans le workspace."""
+    """\"Did you mean\" suggestions: files with the same name elsewhere in the workspace."""
     name = Path(path).name
     if not name:
         return ""
@@ -114,10 +114,10 @@ def suggest_paths(ws: Workspace, path: str, limit: int = 5) -> str:
             found.append(ws.rel(f))
             if len(found) >= limit:
                 break
-    return f" — fichier(s) portant ce nom dans le workspace : {', '.join(found)}" if found else ""
+    return f" — file(s) with this name in the workspace: {', '.join(found)}" if found else ""
 
 
-# --------------------------------------------------------------------------- outils
+# --------------------------------------------------------------------------- tools
 
 
 def make_tools(ws: Workspace) -> dict[str, Tool]:
@@ -126,7 +126,7 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
     def list_directory(path: str = ".", depth: int = 1) -> str:
         root = ws.resolve(path)
         if not root.is_dir():
-            raise ToolError(f"pas un dossier : {path}")
+            raise ToolError(f"not a folder: {path}")
         lines: list[str] = []
         truncated = False
 
@@ -135,7 +135,7 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
             try:
                 entries = sorted(d.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
             except PermissionError:
-                lines.append("  " * level + "[accès refusé par le système]")
+                lines.append("  " * level + "[access denied by the system]")
                 return
             for p in entries:
                 if len(lines) >= lim.max_list_entries:
@@ -145,38 +145,38 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
                 if p.is_symlink():
                     target = os.path.realpath(p)
                     inside = Path(target) == ws.root or ws.root in Path(target).parents
-                    lines.append(f"{indent}{p.name} -> lien {'interne' if inside else 'externe (non suivi)'}")
+                    lines.append(f"{indent}{p.name} -> {'internal link' if inside else 'external link (not followed)'}")
                 elif p.is_dir():
                     skipped = p.name in SKIP_DIRS or ws.is_sensitive(p)
-                    lines.append(f"{indent}{p.name}/" + (" (non parcouru)" if skipped else ""))
+                    lines.append(f"{indent}{p.name}/" + (" (not walked)" if skipped else ""))
                     if not skipped and level + 1 < depth:
                         visit(p, level + 1)
                 else:
-                    tag = " (sensible, illisible)" if ws.is_sensitive(p) and not ws.allow_sensitive else ""
-                    lines.append(f"{indent}{p.name}  [{p.stat().st_size} o]{tag}")
+                    tag = " (sensitive, unreadable)" if ws.is_sensitive(p) and not ws.allow_sensitive else ""
+                    lines.append(f"{indent}{p.name}  [{p.stat().st_size} B]{tag}")
 
         visit(root, 0)
-        head = f"{ws.rel(root)}/ (profondeur {depth})"
-        return "\n".join([head, *lines] + (["… liste tronquée"] if truncated else [])) if lines else f"{head}\n(vide)"
+        head = f"{ws.rel(root)}/ (depth {depth})"
+        return "\n".join([head, *lines] + (["… list truncated"] if truncated else [])) if lines else f"{head}\n(empty)"
 
     def read_file(path: str, start_line: int = 1, max_lines: int = lim.max_read_lines) -> str:
         p = ws.resolve(path)
         if p.is_dir():
-            raise ToolError(f"{path} est un dossier : utilise list_directory")
+            raise ToolError(f"{path} is a folder: use list_directory")
         if not p.is_file():
-            raise ToolError(f"fichier introuvable : {path}{suggest_paths(ws, path)}")
+            raise ToolError(f"file not found: {path}{suggest_paths(ws, path)}")
         size = p.stat().st_size
         if size > lim.max_search_file_bytes:
-            raise ToolError(f"fichier trop volumineux ({size} o > {lim.max_search_file_bytes} o)")
+            raise ToolError(f"file too large ({size} B > {lim.max_search_file_bytes} B)")
         if _is_binary(p):
-            raise ToolError(f"fichier binaire non lisible : {path}")
+            raise ToolError(f"binary file not readable: {path}")
         text = p.read_text(encoding="utf-8", errors="replace").splitlines()
         total = len(text)
         start = max(1, start_line)
         end = min(total, start + max(1, min(max_lines, lim.max_read_lines)) - 1)
         if start > total and total > 0:
-            raise ToolError(f"start_line {start} au-delà de la fin ({total} lignes)")
-        # Coupe à une frontière de ligne pour rester dans le budget de sortie, et indique où reprendre.
+            raise ToolError(f"start_line {start} is past the end ({total} lines)")
+        # Cut on a line boundary to stay within the output budget, and say where to resume.
         budget = lim.max_tool_output_chars - 200
         body: list[str] = []
         used = 0
@@ -188,18 +188,18 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
             body.append(line)
             used += len(line) + 1
             last = i
-        more = f" — SUITE NON LUE : appelle read_file avec start_line={last + 1}" if last < total else ""
-        return f"{ws.rel(p)} (lignes {start}-{last} sur {total}{more})\n" + "\n".join(body)
+        more = f" — UNREAD REMAINDER: call read_file with start_line={last + 1}" if last < total else ""
+        return f"{ws.rel(p)} (lines {start}-{last} of {total}{more})\n" + "\n".join(body)
 
     def search_text(query: str, path: str = ".", regex: bool = False, case_sensitive: bool = False) -> str:
         root = ws.resolve(path)
         if not query:
-            raise ToolError("query vide")
+            raise ToolError("empty query")
         flags = 0 if case_sensitive else re.IGNORECASE
         try:
             pat = re.compile(query if regex else re.escape(query), flags)
         except re.error as e:
-            raise ToolError(f"expression régulière invalide : {e}") from None
+            raise ToolError(f"invalid regular expression: {e}") from None
         files = [root] if root.is_file() else _walk(ws, root)
         results: list[str] = []
         scanned = 0
@@ -208,7 +208,7 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
                 continue
             scanned += 1
             if scanned > lim.max_search_files:
-                results.append(f"… arrêt : plus de {lim.max_search_files} fichiers parcourus")
+                results.append(f"… stopped: more than {lim.max_search_files} files scanned")
                 break
             try:
                 if f.stat().st_size > lim.max_search_file_bytes or _is_binary(f):
@@ -218,42 +218,42 @@ def make_tools(ws: Workspace) -> dict[str, Tool]:
                         if pat.search(line):
                             results.append(f"{ws.rel(f)}:{n}: {_clip(line.strip(), 200)}")
                             if len(results) >= lim.max_search_results:
-                                return "\n".join(results + [f"… {lim.max_search_results} résultats max atteints"])
+                                return "\n".join(results + [f"… maximum of {lim.max_search_results} results reached"])
             except OSError:
                 continue
-        return "\n".join(results) if results else f"aucun résultat pour {query!r} ({scanned} fichiers parcourus)"
+        return "\n".join(results) if results else f"no result for {query!r} ({scanned} files scanned)"
 
     def git_inspect(action: str, max_count: int = 10) -> str:
         return run_git(ws, action, max_count)
 
     tools = [
-        Tool("list_directory", "Liste le contenu d'un dossier du workspace (fichiers avec taille, sous-dossiers).",
+        Tool("list_directory", "Lists the content of a workspace folder (files with size, subfolders).",
              {"type": "object", "properties": {
-                 "path": {"type": "string", "description": "Chemin relatif au workspace (défaut « . »)"},
-                 "depth": {"type": "integer", "minimum": 1, "maximum": lim.max_list_depth, "description": "Profondeur (1 à 3)"}},
+                 "path": {"type": "string", "description": "Path relative to the workspace (default \".\")"},
+                 "depth": {"type": "integer", "minimum": 1, "maximum": lim.max_list_depth, "description": "Depth (1 to 3)"}},
               "required": []}, list_directory),
-        Tool("read_file", "Lit un fichier texte du workspace, avec numéros de ligne, par fenêtre de lignes.",
+        Tool("read_file", "Reads a text file from the workspace, with line numbers, one window of lines at a time.",
              {"type": "object", "properties": {
-                 "path": {"type": "string", "description": "Chemin relatif du fichier"},
-                 "start_line": {"type": "integer", "minimum": 1, "description": "Première ligne (défaut 1)"},
+                 "path": {"type": "string", "description": "Relative path of the file"},
+                 "start_line": {"type": "integer", "minimum": 1, "description": "First line (default 1)"},
                  "max_lines": {"type": "integer", "minimum": 1, "maximum": lim.max_read_lines}},
               "required": ["path"]}, read_file),
-        Tool("search_text", "Recherche un texte (ou une regex) dans les fichiers du workspace ; renvoie chemin:ligne: extrait.",
+        Tool("search_text", "Searches for text (or a regex) in the workspace files; returns path:line: excerpt.",
              {"type": "object", "properties": {
-                 "query": {"type": "string", "description": "Texte ou expression régulière à chercher"},
-                 "path": {"type": "string", "description": "Dossier ou fichier où chercher (défaut « . »)"},
+                 "query": {"type": "string", "description": "Text or regular expression to search for"},
+                 "path": {"type": "string", "description": "Folder or file to search in (default \".\")"},
                  "regex": {"type": "boolean"}, "case_sensitive": {"type": "boolean"}},
               "required": ["query"]}, search_text),
-        Tool("git_inspect", "Inspecte le dépôt Git du workspace en lecture seule : status, log, branches ou diff_stat.",
+        Tool("git_inspect", "Inspects the workspace Git repository read-only: status, log, branches or diff_stat.",
              {"type": "object", "properties": {
                  "action": {"type": "string", "enum": ["status", "log", "branches", "diff_stat"]},
-                 "max_count": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Nombre de commits pour log"}},
+                 "max_count": {"type": "integer", "minimum": 1, "maximum": 30, "description": "Number of commits for log"}},
               "required": ["action"]}, git_inspect),
     ]
     return {t.name: t for t in tools}
 
 
-# --------------------------------------------------------------------------- Git en lecture seule
+# --------------------------------------------------------------------------- read-only Git
 
 GIT_SAFE = [
     "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat",
@@ -261,7 +261,7 @@ GIT_SAFE = [
 ]
 GIT_ACTIONS: dict[str, list[str]] = {
     "status": ["--no-optional-locks", "status", "--short", "--branch"],
-    "log": ["log", "--no-color", "--date=short", "--format=%h %ad %s", "-n", "{n}"],  # sans noms ni e-mails
+    "log": ["log", "--no-color", "--date=short", "--format=%h %ad %s", "-n", "{n}"],  # without names or emails
     "branches": ["branch", "--list", "--format=%(HEAD) %(refname:short) %(objectname:short) %(subject)"],
     "diff_stat": ["--no-optional-locks", "diff", "--stat", "--no-ext-diff", "--no-textconv", "HEAD"],
 }
@@ -275,12 +275,12 @@ GIT_READONLY_PROFILE = """(version 1)
 
 def run_git(ws: Workspace, action: str, max_count: int = 10) -> str:
     if action not in GIT_ACTIONS:
-        raise ToolError(f"action Git non autorisée : {action}")
+        raise ToolError(f"Git action not allowed: {action}")
     git = shutil.which("git")
     if not git:
-        raise ToolError("git introuvable")
+        raise ToolError("git not found")
     if not (ws.root / ".git").exists():
-        raise ToolError("le workspace n'est pas la racine d'un dépôt Git")
+        raise ToolError("the workspace is not the root of a Git repository")
     args = [a.replace("{n}", str(max_count)) for a in GIT_ACTIONS[action]]
     argv = [git, *GIT_SAFE, "-C", str(ws.root), *args]
     with tempfile.TemporaryDirectory(prefix="qce-git-") as home:
@@ -290,19 +290,19 @@ def run_git(ws: Workspace, action: str, max_count: int = 10) -> str:
         prof = None
         if platform.system() == "Darwin" and Path("/usr/bin/sandbox-exec").exists():
             prof = Path(home) / "ro.sb"
-            prof.write_text(GIT_READONLY_PROFILE)  # écrit avant le lancement du bac à sable
+            prof.write_text(GIT_READONLY_PROFILE)  # written before the sandbox starts
             argv = ["/usr/bin/sandbox-exec", "-f", str(prof), *argv]
         try:
             r = subprocess.run(argv, capture_output=True, text=True, timeout=ws.limits.git_timeout_s,
                                env=env, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
-            raise ToolError("git : délai dépassé") from None
+            raise ToolError("git: timed out") from None
     if r.returncode != 0:
-        raise ToolError(f"git {action} a échoué : {(r.stderr or r.stdout).strip()[:300]}")
-    return r.stdout.strip() or f"(git {action} : aucune sortie)"
+        raise ToolError(f"git {action} failed: {(r.stderr or r.stdout).strip()[:300]}")
+    return r.stdout.strip() or f"(git {action}: no output)"
 
 
 def describe_error(e: Exception) -> str:
     if isinstance(e, (AccessDenied, ToolError)):
-        return f"ERREUR : {e}"
-    return f"ERREUR interne ({type(e).__name__}) : {e}"
+        return f"ERROR: {e}"
+    return f"Internal ERROR ({type(e).__name__}): {e}"

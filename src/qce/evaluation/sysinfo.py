@@ -1,4 +1,4 @@
-"""Versions de l'environnement et échantillonnage mémoire pendant un benchmark (lecture seule)."""
+"""Environment versions and memory sampling during a benchmark (read-only)."""
 from __future__ import annotations
 
 import platform
@@ -36,7 +36,7 @@ def versions() -> dict[str, Any]:
 
 
 def _memory_snapshot() -> dict[str, float]:
-    """Mémoire système (Go) via vm_stat + swap via sysctl. macOS uniquement."""
+    """System memory (GB) through vm_stat + swap through sysctl. macOS only."""
     out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
     page = int(re.search(r"page size of (\d+)", out).group(1)) if "page size" in out else 16384  # type: ignore[union-attr]
 
@@ -63,7 +63,7 @@ def _memory_snapshot() -> dict[str, float]:
 
 
 class MemorySampler:
-    """Échantillonne la mémoire toutes les `interval_s` secondes dans un thread de fond."""
+    """Samples memory every `interval_s` seconds in a background thread."""
 
     def __init__(self, interval_s: float = 3.0) -> None:
         self.interval_s = interval_s

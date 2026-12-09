@@ -1,1 +1,1 @@
-"""Évaluation : tâches versionnées, sandbox, graders, runner et rapports."""
+"""Evaluation: versioned tasks, sandbox, graders, runner and reports."""

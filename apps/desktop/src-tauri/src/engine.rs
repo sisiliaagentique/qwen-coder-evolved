@@ -37,7 +37,7 @@ type Inputs = Arc<Mutex<HashMap<String, ChildStdin>>>;
 pub struct Engine {
     workspaces: Mutex<HashMap<String, Workspace>>,
     active: Arc<Mutex<Option<(String, Process)>>>,
-    /// Entrée standard des générations en mode édition : les décisions humaines y sont écrites.
+    /// Standard input of edit-mode generations: human decisions are written to it.
     inputs: Inputs,
 }
 
@@ -153,7 +153,7 @@ pub async fn qce_pick_workspace(app: AppHandle) -> Result<Option<WorkspaceInfo>,
                 label: item.label.clone(),
             }));
         }
-        let id = format!("dossier-{}", workspaces.len() + 1);
+        let id = format!("folder-{}", workspaces.len() + 1);
         let label = root.file_name().map_or_else(
             || root.to_string_lossy().into_owned(),
             |name| name.to_string_lossy().into_owned(),
@@ -310,11 +310,11 @@ fn execute(
     .and_then(|()| exchange(stdout, events.as_ref()));
     if let (Some(map), Some(id)) = (&inputs, &run_id) {
         if let Ok(mut map) = map.lock() {
-            map.remove(id); // ferme stdin : toute validation ultérieure vaut refus côté moteur
+            map.remove(id); // closes stdin: any later approval counts as a denial on the engine side
         }
     }
     if let Ok(mut process) = child.lock() {
-        // Le protocole ne prévoit aucun travail après la dernière trame.
+        // The protocol expects no work after the last frame.
         if result.is_err() {
             let _ = process.kill();
         }
@@ -342,7 +342,7 @@ fn send_request(
             .send(json!({ "kind": "started" }))
             .map_err(|_| WORKER_ERROR)?;
     }
-    // Une requête par ligne. En mode édition, stdin reste ouvert pour les décisions humaines.
+    // One request per line. In edit mode, stdin stays open for human decisions.
     stdin.write_all(input).map_err(|_| WORKER_ERROR)?;
     stdin.write_all(b"\n").map_err(|_| WORKER_ERROR)?;
     stdin.flush().map_err(|_| WORKER_ERROR)?;
@@ -396,7 +396,7 @@ fn cancel(engine: &Engine, run_id: Option<&str>) {
     }
 }
 
-/// Transmet la décision humaine (appliquer / refuser, commentaire facultatif) pour une demande de validation.
+/// Sends the human decision (apply / deny, optional comment) for an approval request.
 #[tauri::command]
 pub fn qce_decide(
     engine: State<'_, Engine>,

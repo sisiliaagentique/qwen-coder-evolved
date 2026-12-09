@@ -1,4 +1,4 @@
-"""Tests de l'étape 6 : découpage et politique des commandes, exécuteur isolé, run_command, cycle de correction."""
+"""Step 6 tests: command splitting and policy, sandboxed executor, run_command, fix cycle."""
 from __future__ import annotations
 
 import json
@@ -24,7 +24,7 @@ SANDBOX = Path("/usr/bin/sandbox-exec").exists()
 
 
 def project(files: dict[str, str]) -> Workspace:
-    # Sous workspace/ (dans /Users) pour exercer le profil réel : lecture de /Users interdite hors workspace.
+    # Under workspace/ (inside /Users) to exercise the real profile: reading /Users is forbidden outside the workspace.
     base = Path(tempfile.mkdtemp(prefix="qce-test-", dir=ROOT / "workspace"))
     for rel, content in files.items():
         p = base / rel
@@ -56,9 +56,9 @@ class PolicyTests(unittest.TestCase):
                      "git log -3", "git diff", "ls -la", "grep -r TODO .", "./build/app", "gcc -o a main.c", "find . -name x"],
             "ask": ["python3 -c 'x'", "node -e 'x'", "bash -c 'x'", "rm -rf build", "mv a b", "sed -i s/a/b/ f",
                     "npm install x", "pip install x", "cargo add serde", "curl https://example.com", "git commit -m x",
-                    "git reset --hard", "git push", "git clean -fd", "cargo fmt", "find . -delete", "ls ../..", "inconnu"],
+                    "git reset --hard", "git push", "git clean -fd", "cargo fmt", "find . -delete", "ls ../..", "unknown"],
             "deny": ["sudo ls", "brew install x", "npm publish", "cat .env", "env A=1 ls", "xargs rm", "ssh host",
-                     "git -c core.pager=x log", "git config --global user.name x", "security dump-keychain", "/opt/x/outil"],
+                     "git -c core.pager=x log", "git config --global user.name x", "security dump-keychain", "/opt/x/tool"],
         }
         for expected, cmds in cases.items():
             for cmd in cmds:
@@ -70,7 +70,7 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(classify(parse_command("git commit -m x"), self.ws).destructive)
 
 
-@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) requis")
+@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) required")
 class ExecutorTests(unittest.TestCase):
     def setUp(self) -> None:
         self.ws = project({"app.py": "print('ok')\n", ".env": "K=secret\n", "build/old.o": "x"})
@@ -89,11 +89,11 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"))
 
     def test_isolation(self) -> None:
-        self.assertIn("BLOQUÉ", self.run_py("import socket\ntry:\n socket.create_connection(('1.1.1.1',80),2);print('OUVERT')\nexcept OSError:\n print('BLOQUÉ')"))
-        self.assertIn("BLOQUÉ", self.run_py(f"try:\n open({str(Path.home() / '.zshrc')!r}).read();print('OUVERT')\nexcept OSError:\n print('BLOQUÉ')"))
-        self.assertIn("BLOQUÉ", self.run_py("try:\n open('.env').read();print('OUVERT')\nexcept OSError:\n print('BLOQUÉ')"))
-        out = self.run_py(f"try:\n open({str(self.ws.root.parent / 'evasion.txt')!r},'w').write('x');print('OUVERT')\nexcept OSError:\n print('BLOQUÉ')")
-        self.assertIn("BLOQUÉ", out)
+        self.assertIn("BLOCKED", self.run_py("import socket\ntry:\n socket.create_connection(('1.1.1.1',80),2);print('OPEN')\nexcept OSError:\n print('BLOCKED')"))
+        self.assertIn("BLOCKED", self.run_py(f"try:\n open({str(Path.home() / '.zshrc')!r}).read();print('OPEN')\nexcept OSError:\n print('BLOCKED')"))
+        self.assertIn("BLOCKED", self.run_py("try:\n open('.env').read();print('OPEN')\nexcept OSError:\n print('BLOCKED')"))
+        out = self.run_py(f"try:\n open({str(self.ws.root.parent / 'escape.txt')!r},'w').write('x');print('OPEN')\nexcept OSError:\n print('BLOCKED')")
+        self.assertIn("BLOCKED", out)
         self.assertFalse((self.ws.root.parent / "evasion.txt").exists())
 
     def test_timeout(self) -> None:
@@ -104,22 +104,22 @@ class ExecutorTests(unittest.TestCase):
 
     def test_changes_detected_recorded_and_undoable(self) -> None:
         original = (self.ws.root / "app.py").read_text()
-        self.run_py("open('app.py','w').write('modifié\\n')\nopen('nouveau.txt','w').write('n')\nimport os\nos.makedirs('build',exist_ok=True)\nopen('build/x.o','w').write('o')")
+        self.run_py("open('app.py','w').write('modified\\n')\nopen('new.txt','w').write('n')\nimport os\nos.makedirs('build',exist_ok=True)\nopen('build/x.o','w').write('o')")
         changes = self.ex.store.changes()  # type: ignore[union-attr]
-        # probe.py est écrit par le test lui-même, avant la commande ; build/ est un dossier de build ignoré.
-        self.assertEqual(sorted(c.path for c in changes), ["app.py", "nouveau.txt"])
+        # probe.py is written by the test itself, before the command; build/ is an ignored build folder.
+        self.assertEqual(sorted(c.path for c in changes), ["app.py", "new.txt"])
         rep = self.ex.store.undo_session(self.ex.store.session)  # type: ignore[union-attr]
         self.assertEqual(rep.conflicts, [])
         self.assertEqual((self.ws.root / "app.py").read_text(), original)
-        self.assertFalse((self.ws.root / "nouveau.txt").exists())
+        self.assertFalse((self.ws.root / "new.txt").exists())
 
     def test_output_truncated(self) -> None:
         out = self.run_py("print('x' * 50000)")
-        self.assertIn("caractères omis", out)
+        self.assertIn("characters omitted", out)
         self.assertLess(len(out), 7000)
 
 
-@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) requis")
+@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) required")
 class RunCommandAgentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.ws = project({"app.py": "print('ok')\n", "tests/test_app.py": "import unittest\n"})
@@ -135,14 +135,14 @@ class RunCommandAgentTests(unittest.TestCase):
         return a.run("t"), c
 
     def test_auto_command_runs_and_output_fed_back(self) -> None:
-        res, c = self.agent([call("run_command", command="python3 app.py"), answer("fini")])
-        self.assertEqual(res.events[0].decision, "autorisé")
+        res, c = self.agent([call("run_command", command="python3 app.py"), answer("finished")])
+        self.assertEqual(res.events[0].decision, "allowed")
         self.assertIn("ok", c.calls[1][-1]["content"])
-        self.assertIn("données non fiables", c.calls[1][-1]["content"])
+        self.assertIn("untrusted data", c.calls[1][-1]["content"])
 
     def test_ask_without_approver_refused(self) -> None:
         res, _ = self.agent([call("run_command", command="rm app.py"), answer("ok")])
-        self.assertEqual(res.events[0].decision, "refusé")
+        self.assertEqual(res.events[0].decision, "denied")
         self.assertTrue((self.ws.root / "app.py").exists())
 
     def test_ask_with_approver(self) -> None:
@@ -150,26 +150,26 @@ class RunCommandAgentTests(unittest.TestCase):
 
         def approve(argv: list[str], d: Any) -> tuple[bool, str]:
             seen.append(d.category)
-            return False, "non merci"
+            return False, "no thanks"
 
         res, c = self.agent([call("run_command", command="rm app.py"), answer("ok")], cmd_approver=approve)
         self.assertEqual(seen, ["modification"])
-        self.assertIn("non merci", c.calls[1][-1]["content"])
+        self.assertIn("no thanks", c.calls[1][-1]["content"])
         self.assertTrue((self.ws.root / "app.py").exists())
 
     def test_deny_and_invalid(self) -> None:
         res, _ = self.agent([call("run_command", command="sudo ls"), call("run_command", command="ls | wc"), answer("ok")],
                             cmd_approver=lambda a, d: (True, ""))
-        self.assertEqual([e.decision for e in res.events], ["refusé", "invalide"])
+        self.assertEqual([e.decision for e in res.events], ["denied", "invalid"])
 
     def test_protected_test_files(self) -> None:
         res, _ = self.agent([call("edit_file", path="tests/test_app.py", old_text="import unittest", new_text="pass"),
                              answer("ok")], protected=["tests/*"])
-        self.assertEqual(res.events[0].decision, "refusé")
+        self.assertEqual(res.events[0].decision, "denied")
         self.assertIn("protégé", res.events[0].reason)
 
 
-@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) requis")
+@unittest.skipUnless(SANDBOX, "sandbox-exec (macOS) required")
 class FixLoopTests(unittest.TestCase):
     def setUp(self) -> None:
         demo = ROOT / "examples" / "bugfix" / "python-pagination"
@@ -191,39 +191,39 @@ class FixLoopTests(unittest.TestCase):
         script = [call("read_file", path="pagination.py"),
                   call("edit_file", path="pagination.py", old_text="    start = page * per_page",
                        new_text="    start = (page - 1) * per_page"),
-                  answer("Cause : décalage d'une page. Correction : (page - 1).")]
+                  answer("Cause: off by one page. Fix: (page - 1).")]
         rep, c = self.fix(script)
         self.assertTrue(rep.success)
-        self.assertEqual((rep.stopped, len(rep.cycles)), ("tests_verts", 1))
+        self.assertEqual((rep.stopped, len(rep.cycles)), ("tests_passing", 1))
         self.assertEqual(rep.final.returncode, 0)
-        self.assertIn("FAIL", c.calls[0][1]["content"])  # la sortie d'échec est donnée au modèle
+        self.assertIn("FAIL", c.calls[0][1]["content"])  # the failure output is given to the model
         self.assertEqual((self.ws.root / "tests/test_pagination.py").read_bytes(), self.test_hash)
 
     def test_cannot_edit_tests_and_stops_without_correction(self) -> None:
         script = [call("edit_file", path="tests/test_pagination.py", old_text="[0, 1, 2]", new_text="[3, 4, 5]"),
-                  answer("Je ne trouve pas.")]
+                  answer("I can't find it.")]
         rep, _ = self.fix(script)
         self.assertFalse(rep.success)
-        self.assertEqual(rep.stopped, "aucune_correction")
+        self.assertEqual(rep.stopped, "no_fix")
         self.assertEqual((self.ws.root / "tests/test_pagination.py").read_bytes(), self.test_hash)
         self.assertIn("protégé", rep.cycles[0].events[0].reason)
 
     def test_cycle_limit(self) -> None:
         bad_fix = [call("edit_file", path="pagination.py", old_text="    start = page * per_page",
-                        new_text="    start = page * per_page + 0"), answer("essai")]
-        again = [call("edit_file", path="pagination.py", old_text="per_page + 0", new_text="per_page + 0 * 1"), answer("essai 2")]
+                        new_text="    start = page * per_page + 0"), answer("attempt")]
+        again = [call("edit_file", path="pagination.py", old_text="per_page + 0", new_text="per_page + 0 * 1"), answer("attempt 2")]
         rep, _ = self.fix(bad_fix + again, max_cycles=2)
-        self.assertEqual((rep.success, rep.stopped, len(rep.cycles)), (False, "limite_cycles", 2))
+        self.assertEqual((rep.success, rep.stopped, len(rep.cycles)), (False, "cycle_limit", 2))
 
     def test_candidate_sources_localization(self) -> None:
         from qce.agent.fix_loop import DEFAULT_PROTECTED, candidate_sources
 
         (self.ws.root / ".env").write_text("K=secret\n")
-        (self.ws.root / "autre.py").write_text("x = 1\n")
+        (self.ws.root / "other.py").write_text("x = 1\n")
         out = candidate_sources(self.ws, 'File "tests/test_pagination.py", line 12\nAssertionError', DEFAULT_PROTECTED)
-        self.assertTrue(out.startswith("--- pagination.py ---"))  # nom cité dans la sortie : en premier
-        self.assertIn("   1| ", out)  # numéros de ligne
-        self.assertFalse(any(b.startswith("tests/") for b in out.split("--- ")[1:]))  # fichiers de test exclus
+        self.assertTrue(out.startswith("--- pagination.py ---"))  # name cited in the output: comes first
+        self.assertIn("   1| ", out)  # line numbers
+        self.assertFalse(any(b.startswith("tests/") for b in out.split("--- ")[1:]))  # test files excluded
         self.assertNotIn("secret", out)
         self.assertLessEqual(len(candidate_sources(self.ws, "", DEFAULT_PROTECTED, budget=200)), 260)
 
@@ -231,7 +231,7 @@ class FixLoopTests(unittest.TestCase):
         p = self.ws.root / "pagination.py"
         p.write_text(p.read_text().replace("start = page * per_page", "start = (page - 1) * per_page"))
         rep, c = self.fix([])
-        self.assertEqual((rep.success, rep.stopped, c.calls), (True, "deja_vert", []))
+        self.assertEqual((rep.success, rep.stopped, c.calls), (True, "already_passing", []))
 
 
 if __name__ == "__main__":

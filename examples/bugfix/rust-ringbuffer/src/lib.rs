@@ -1,14 +1,14 @@
-//! Tampon circulaire de capacité fixe : quand il est plein, l'élément le plus ancien est écrasé.
+//! Fixed-capacity ring buffer: when it is full, the oldest item is overwritten.
 
 pub struct RingBuffer<T> {
     data: Vec<Option<T>>,
-    head: usize, // prochain élément à lire
+    head: usize, // next item to read
     len: usize,
 }
 
 impl<T> RingBuffer<T> {
     pub fn new(capacity: usize) -> Self {
-        assert!(capacity > 0, "capacité nulle");
+        assert!(capacity > 0, "zero capacity");
         RingBuffer { data: (0..capacity).map(|_| None).collect(), head: 0, len: 0 }
     }
 

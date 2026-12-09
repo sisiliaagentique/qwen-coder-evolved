@@ -1,6 +1,6 @@
-"""Journal d'audit de l'agent (JSON Lines) : actions et décisions, jamais le contenu des fichiers.
+"""Agent audit log (JSON Lines): actions and decisions, never file contents.
 
-La question et la réponse ne sont pas recopiées : seules leur longueur et leur empreinte SHA-256 le sont.
+The question and the answer are not copied: only their length and SHA-256 fingerprint are.
 """
 from __future__ import annotations
 

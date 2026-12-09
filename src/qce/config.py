@@ -1,7 +1,7 @@
-"""Configuration de Qwen Coder Evolved.
+"""Qwen Coder Evolved configuration.
 
-Ordre de priorité : variables d'environnement > fichier `.env` > valeurs par défaut.
-Aucune dépendance externe : le parseur `.env` est volontairement minimal.
+Priority order: environment variables > `.env` file > default values.
+No external dependency: the `.env` parser is deliberately minimal.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def _truthy(value: str | None) -> bool:
 
 
 def load_dotenv(path: Path) -> dict[str, str]:
-    """Lit un fichier `.env` simple (KEY=VALUE, commentaires `#`). Ne modifie pas os.environ."""
+    """Reads a simple `.env` file (KEY=VALUE, `#` comments). Does not modify os.environ."""
     values: dict[str, str] = {}
     if not path.is_file():
         return values
@@ -39,7 +39,7 @@ def load_dotenv(path: Path) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class ModelLock:
-    """Identité attendue du modèle abliterated original (voir config/model.lock.json)."""
+    """Expected identity of the original abliterated model (see config/model.lock.json)."""
 
     api_model_id: str
     publisher: str
@@ -56,20 +56,20 @@ class ModelLock:
 class Settings:
     base_url: str = "http://127.0.0.1:1234"
     model: str = "qwen2.5-coder-7b-instruct-abliterated"
-    api_token: str = field(default="", repr=False)  # jamais affiché
+    api_token: str = field(default="", repr=False)  # never displayed
     allow_network: bool = False
     log_level: str = "INFO"
     log_dir: Path = ROOT / "logs"
     timeout_s: float = 120.0
     connect_timeout_s: float = 5.0
     max_retries: int = 2
-    # Échantillonnage recommandé par l'auteur du modèle (README nyan-ame).
+    # Sampling recommended by the model's author (nyan-ame README).
     temperature: float = 0.7
     top_p: float = 0.9
     min_p: float = 0.05
     max_tokens: int = 1024
-    # Prompt système neutre par défaut : on n'injecte aucune consigne qui
-    # réintroduirait des refus (directive n°1 : préserver l'aspect abliterated).
+    # Neutral system prompt by default: no instruction is injected that would
+    # reintroduce refusals (directive #1: preserve the abliterated behavior).
     system_prompt: str = ""
 
     @classmethod

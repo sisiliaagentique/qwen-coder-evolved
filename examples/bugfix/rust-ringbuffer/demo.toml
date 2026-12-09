@@ -1,6 +1,6 @@
 language = "rust"
 test = "cargo test"
-description = "Tampon circulaire : l'index de lecture doit boucler sur la capacité."
+description = "Ring buffer: the read index must wrap around the capacity."
 [reference_fix]
 file = "src/lib.rs"
 old = "        self.head += 1;"

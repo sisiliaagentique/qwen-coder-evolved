@@ -46,7 +46,7 @@ type NativeEvent =
 export interface AgentOptions {
   mode: AgentMode;
   commands: boolean;
-  /** Appelé pour chaque validation ; la décision est transmise au moteur via `decide`. */
+  /** Called for each approval; the decision is sent to the engine through `decide`. */
   onApproval: (
     request: ApprovalRequest,
     decide: (approve: boolean, comment: string) => Promise<void>,

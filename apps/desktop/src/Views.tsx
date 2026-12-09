@@ -11,11 +11,11 @@ import type { Conversation, ToolDecision } from "./types";
 
 const filters: Array<ToolDecision | "all"> = [
   "all",
-  "autorisé",
-  "refusé",
-  "invalide",
-  "erreur",
-  "répété",
+  "allowed",
+  "denied",
+  "invalid",
+  "error",
+  "repeated",
 ];
 
 export function Audit({

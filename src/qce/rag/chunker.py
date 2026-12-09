@@ -1,9 +1,9 @@
-"""Découpage des fichiers en morceaux adaptés au code, avec numéros de ligne (étape 8).
+"""Splitting files into code-aware chunks, with line numbers (step 8).
 
-Principe agnostique du langage : couper aux débuts de définitions de haut niveau (fonction, classe, type,
-module, titre Markdown…) reconnus par expression régulière selon l'extension, fusionner les blocs trop petits,
-redécouper les blocs trop longs en fenêtres chevauchantes. Chaque morceau garde chemin, lignes, langage et
-symbole principal pour les citations `chemin:début-fin`.
+Language-agnostic approach: cut at the start of top-level definitions (function, class, type,
+module, Markdown heading…) recognized by regular expression depending on the extension, merge blocks that are
+too small, re-split blocks that are too long into overlapping windows. Each chunk keeps path, lines, language and
+main symbol for `path:start-end` citations.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-MAX_CHARS = 1400      # nomic-embed chargé à 2 048 tokens ; marge pour le préfixe et le code dense
+MAX_CHARS = 1400      # nomic-embed loaded at 2,048 tokens; margin for the prefix and dense code
 MIN_CHARS = 250
 WINDOW_LINES = 40
 OVERLAP_LINES = 6
@@ -27,7 +27,7 @@ LANGS: dict[str, str] = {
 }
 NAMED = {"Makefile": "make", "Dockerfile": "docker", "CMakeLists.txt": "cmake", "Cargo.toml": "toml"}
 
-# Débuts de définitions de haut niveau (colonne 0, ou après export/pub/async…).
+# Starts of top-level definitions (column 0, or after export/pub/async…).
 DEF_PATTERNS: dict[str, str] = {
     "python": r"^(?:async\s+def|def|class)\s+(\w+)|^@\w",
     "javascript": r"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?\s+(\w+)|class\s+(\w+)|(?:const|let|var)\s+(\w+)\s*=)",
@@ -54,8 +54,8 @@ DEF_PATTERNS: dict[str, str] = {
 @dataclass(frozen=True)
 class Chunk:
     path: str
-    start: int          # 1-indexé, inclus
-    end: int            # inclus
+    start: int          # 1-indexed, inclusive
+    end: int            # inclusive
     lang: str
     symbol: str
     text: str
@@ -87,7 +87,7 @@ def _boundaries(lines: list[str], lang: str) -> list[tuple[int, str]]:
         m = rx.match(ln)
         if not m:
             continue
-        # Les décorateurs Python restent attachés à la définition qui suit (et lui empruntent son nom).
+        # Python decorators stay attached to the following definition (and take its name).
         if lang == "python" and i > 0 and lines[i - 1].startswith("@"):
             continue
         sym = _symbol(m)
@@ -103,7 +103,7 @@ def _boundaries(lines: list[str], lang: str) -> list[tuple[int, str]]:
 
 
 def _windows(lines: list[str], start: int, end: int) -> list[tuple[int, int]]:
-    """Fenêtres chevauchantes [a, b) dans [start, end) respectant MAX_CHARS."""
+    """Overlapping windows [a, b) within [start, end) that respect MAX_CHARS."""
     spans: list[tuple[int, int]] = []
     a = start
     while a < end:
@@ -111,7 +111,7 @@ def _windows(lines: list[str], start: int, end: int) -> list[tuple[int, int]]:
         while b < end and (b - a) < WINDOW_LINES and size + len(lines[b]) <= MAX_CHARS:
             size += len(lines[b])
             b += 1
-        if b == a:  # ligne unique plus longue que MAX_CHARS
+        if b == a:  # single line longer than MAX_CHARS
             b = a + 1
         spans.append((a, b))
         if b >= end:
@@ -126,7 +126,7 @@ def chunk_text(path: str, text: str, lang: str | None = None) -> list[Chunk]:
     if not lines:
         return []
     bounds = _boundaries(lines, lang) + [(len(lines), "")]
-    # Blocs bruts entre deux définitions, puis fusion des petits blocs voisins.
+    # Raw blocks between two definitions, then merging of small neighboring blocks.
     blocks: list[list] = []
     for (a, sym), (b, _) in zip(bounds, bounds[1:]):
         if a >= b:

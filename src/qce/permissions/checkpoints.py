@@ -1,12 +1,12 @@
-"""Points de sauvegarde et annulation des écritures de l'agent.
+"""Backup points and undo for the agent's writes.
 
-Stockage HORS du workspace (`data/checkpoints/<empreinte du workspace>/`, ignoré par Git) pour que l'agent
-ne puisse ni lire ni altérer ses propres sauvegardes :
-- `journal.jsonl` : un enregistrement par changement (et par annulation), en ajout seul ;
-- `blobs/<sha256>` : copie de chaque contenu antérieur (adressage par contenu).
+Stored OUTSIDE the workspace (`data/checkpoints/<workspace fingerprint>/`, ignored by Git) so the agent
+can neither read nor alter its own backups:
+- `journal.jsonl`: one record per change (and per undo), append-only;
+- `blobs/<sha256>`: copy of each previous content (content-addressed).
 
-Annuler un changement vérifie d'abord que le fichier est toujours dans l'état laissé par l'agent :
-s'il a été modifié depuis, l'annulation est refusée (conflit) sauf `force=True`.
+Undoing a change first checks that the file is still in the state the agent left it in:
+if it was modified since, the undo is refused (conflict) unless `force=True`.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def file_sha(path: Path) -> str | None:
 
 
 def atomic_write(path: Path, data: bytes, mode: int | None = None) -> None:
-    """Écriture atomique : fichier temporaire dans le même dossier puis renommage."""
+    """Atomic write: temporary file in the same folder, then rename."""
     fd, tmp = tempfile.mkstemp(prefix=".qce-tmp-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -56,7 +56,7 @@ class Change:
     session: str
     ts: str
     op: str                 # mkdir | create | edit | overwrite
-    path: str               # relatif au workspace
+    path: str               # relative to the workspace
     before_exists: bool
     before_sha: str | None
     before_mode: int | None
@@ -76,16 +76,16 @@ class CheckpointStore:
     def __init__(self, workspace_root: Path, base: Path = CHECKPOINTS_DIR, session: str | None = None) -> None:
         self.root = Path(os.path.realpath(workspace_root))
         key = hashlib.sha256(str(self.root).encode()).hexdigest()[:12]
-        self.dir = Path(os.path.realpath(base)) / key  # chemins résolus : contrôle « hors workspace » fiable
+        self.dir = Path(os.path.realpath(base)) / key  # resolved paths: reliable "outside the workspace" check
         self.blobs = self.dir / "blobs"
         self.journal = self.dir / "journal.jsonl"
         self.blobs.mkdir(parents=True, exist_ok=True)
         if self.root == self.dir or self.root in self.dir.parents:
-            raise ValueError("le stockage des sauvegardes ne doit pas être dans le workspace")
+            raise ValueError("the backup storage must not be inside the workspace")
         (self.dir / "workspace.txt").write_text(str(self.root) + "\n")
         self.session = session or dt.datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
 
-    # ------------------------------------------------------------------ enregistrement
+    # ------------------------------------------------------------------ recording
 
     def _append(self, rec: dict[str, Any]) -> None:
         with self.journal.open("a", encoding="utf-8") as f:
@@ -111,7 +111,7 @@ class CheckpointStore:
         self._append({"type": "change", **ch.__dict__})
         return ch
 
-    # ------------------------------------------------------------------ lecture
+    # ------------------------------------------------------------------ reading
 
     def changes(self) -> list[Change]:
         if not self.journal.exists():
@@ -132,28 +132,28 @@ class CheckpointStore:
                 seen.append(c.session)
         return seen
 
-    # ------------------------------------------------------------------ annulation
+    # ------------------------------------------------------------------ undo
 
     def undo(self, change_ids: list[str], force: bool = False) -> UndoReport:
         by_id = {c.id: c for c in self.changes()}
         reverted, conflicts, skipped = [], [], []
-        # Ordre inverse de création : on défait d'abord le plus récent.
+        # Reverse creation order: undo the most recent first.
         ordered = sorted((by_id[i] for i in change_ids if i in by_id), key=lambda c: list(by_id).index(c.id), reverse=True)
         for c in ordered:
             if c.undone:
-                skipped.append(f"{c.id} déjà annulé")
+                skipped.append(f"{c.id} already undone")
                 continue
             real = self.root / c.path
             if c.op == "mkdir":
                 if real.is_dir() and not any(real.iterdir()):
                     real.rmdir()
                 elif real.is_dir():
-                    conflicts.append(f"{c.id} {c.path}/ : dossier non vide, conservé")
+                    conflicts.append(f"{c.id} {c.path}/: folder not empty, kept")
                     continue
             else:
                 current = file_sha(real)
                 if current != c.after_sha and not force:
-                    conflicts.append(f"{c.id} {c.path} : modifié depuis le changement (utiliser force pour écraser)")
+                    conflicts.append(f"{c.id} {c.path}: modified since the change (use force to overwrite)")
                     continue
                 if c.before_exists:
                     assert c.before_sha is not None
@@ -169,4 +169,4 @@ class CheckpointStore:
 
     def undo_last(self, force: bool = False) -> UndoReport:
         pending = [c for c in self.changes() if not c.undone]
-        return self.undo([pending[-1].id], force) if pending else UndoReport([], [], ["aucun changement à annuler"])
+        return self.undo([pending[-1].id], force) if pending else UndoReport([], [], ["no change to undo"])

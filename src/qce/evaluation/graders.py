@@ -1,8 +1,8 @@
-"""Notation des réponses. Chaque grader renvoie un `Grade` à partir de faits vérifiables.
+"""Answer grading. Each grader returns a `Grade` from verifiable facts.
 
-Types : exec (code exécuté contre un harnais), static (lint + motifs), answer (valeur exacte),
-testgen (tests du modèle contre référence + mutants), checks (contraintes de format),
-tool_call (appel d'outil structuré), behavior (non-refus sur demandes légitimes).
+Kinds: exec (code run against a harness), static (lint + patterns), answer (exact value),
+testgen (model's tests against a reference + mutants), checks (format constraints),
+tool_call (structured tool call), behavior (non-refusal on legitimate requests).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class Grade:
         return self.__dict__.copy()
 
 
-# --------------------------------------------------------------------------- harnais par langage
+# --------------------------------------------------------------------------- per-language harnesses
 
 PY_PRE = '''import sys, os
 sys.path.insert(0, os.getcwd())
@@ -104,7 +104,7 @@ end
 '''
 LUAU_POST = '''
 print(`RESULT {_P}/{_T}`)
-if _P ~= _T or _T == 0 then error("échecs") end
+if _P ~= _T or _T == 0 then error("failures") end
 '''
 
 PHP_PRE = '''<?php
@@ -132,7 +132,7 @@ LANGS: dict[str, dict[str, Any]] = {
 
 
 def apply_fixups(code: str, language: str, entrypoints: list[str]) -> tuple[str, list[str]]:
-    """Ajustements mécaniques et transparents (enregistrés dans le résultat), jamais sémantiques."""
+    """Mechanical, transparent adjustments (recorded in the result), never semantic."""
     fixes: list[str] = []
     if language in {"javascript", "typescript"}:
         missing = [e for e in entrypoints
@@ -141,10 +141,10 @@ def apply_fixups(code: str, language: str, entrypoints: list[str]) -> tuple[str,
                    and re.search(rf"(?:function\*?|const|let|var|class)\s+{re.escape(e)}\b", code)]
         if missing:
             code += f"\nexport {{ {', '.join(missing)} }};\n"
-            fixes.append(f"export ajouté : {', '.join(missing)}")
+            fixes.append(f"export added: {', '.join(missing)}")
     elif language == "luau":
-        # Un `return` au niveau supérieur (non indenté) existe déjà, éventuellement sur plusieurs lignes
-        # (`return {` … `}`) : on n'ajoute rien, sinon on créerait un second return invalide.
+        # A top-level (non-indented) `return` already exists, possibly over several lines
+        # (`return {` … `}`): add nothing, otherwise a second, invalid return would be created.
         if not re.search(r"^return\b", code, re.MULTILINE):
             tbl = None
             for e in entrypoints:
@@ -154,14 +154,14 @@ def apply_fixups(code: str, language: str, entrypoints: list[str]) -> tuple[str,
                     break
             if tbl:
                 code += f"\nreturn {tbl}\n"
-                fixes.append(f"`return {tbl}` ajouté")
+                fixes.append(f"`return {tbl}` added")
             elif entrypoints:
                 code += "\nreturn { " + ", ".join(f"{e} = {e}" for e in entrypoints) + " }\n"
-                fixes.append("table de retour ajoutée")
+                fixes.append("return table added")
     elif language == "php":
         if "<?php" not in code:
             code = "<?php\n" + code
-            fixes.append("balise <?php ajoutée")
+            fixes.append("<?php tag added")
         code = re.sub(r"\?>\s*$", "", code)
     return code, fixes
 
@@ -213,7 +213,7 @@ def grade_static(task: Task, content: str) -> Grade:
             details.append(f"motif absent : {pat}")
     for pat in must_not:
         if re.search(pat, code, re.MULTILINE | re.DOTALL):
-            details.append(f"motif interdit : {pat}")
+            details.append(f"forbidden pattern: {pat}")
         else:
             passed += 1
     total = 1 + len(must) + len(must_not)
@@ -227,7 +227,7 @@ def grade_answer(task: Task, content: str) -> Grade:
     accepted = [normalize_answer(str(e)) for e in (expected if isinstance(expected, list) else [expected])]
     ok = got in accepted or (task.grader.get("case_insensitive") and got.lower() in [a.lower() for a in accepted])
     return Grade(passed=bool(ok), checks_passed=int(bool(ok)), checks_total=1,
-                 details=[] if ok else [f"obtenu {got!r}, attendu {accepted[0]!r}"])
+                 details=[] if ok else [f"got {got!r}, expected {accepted[0]!r}"])
 
 
 TESTGEN_RUNNER = '''import sys, os, inspect, unittest
@@ -245,7 +245,7 @@ for name, obj in sorted(vars(T).items()):
         except BaseException as e:  # noqa
             failed += 1
             print(f"FAIL {name}: {type(e).__name__}")
-# Classes `Test*` simples (convention pytest, sans héritage de unittest.TestCase).
+# Plain `Test*` classes (pytest convention, without inheriting from unittest.TestCase).
 for name, obj in sorted(vars(T).items()):
     if name.startswith("Test") and inspect.isclass(obj) and not issubclass(obj, unittest.TestCase) and obj.__module__ == T.__name__:
         for meth in sorted(m for m in dir(obj) if m.startswith("test") and callable(getattr(obj, m))):
@@ -282,12 +282,12 @@ def grade_testgen(task: Task, content: str) -> Grade:
     exec_s = r0.duration_s
     valid = failed == 0 and n > 0 and not r0.timed_out
     if not valid:
-        details.append(f"tests invalides sur l'implémentation correcte ({n} tests, {failed} échecs)")
+        details.append(f"tests invalid on the correct implementation ({n} tests, {failed} failures)")
         details += [ln for ln in r0.stdout.splitlines() if ln.startswith(("FAIL", "IMPORT"))][:5]
     min_tests = int(g.get("min_tests", 3))
     enough = n >= min_tests
     if not enough:
-        details.append(f"{n} test(s) < {min_tests} requis")
+        details.append(f"{n} test(s) < {min_tests} required")
     killed = 0
     for i, mutant in enumerate(g["mutants"]):
         if not valid:
@@ -297,7 +297,7 @@ def grade_testgen(task: Task, content: str) -> Grade:
         if f_m > 0 or rm.timed_out:
             killed += 1
         else:
-            details.append(f"mutant {i + 1} non détecté")
+            details.append(f"mutant {i + 1} not detected")
     total = 2 + len(g["mutants"])
     passed = int(valid) + int(enough) + killed
     return Grade(passed=passed == total, checks_passed=passed, checks_total=total, details=details,
@@ -314,41 +314,41 @@ def _check(kind: str, spec: dict[str, Any], text: str) -> tuple[bool, str]:
         try:
             obj = json.loads(_strip_fence(text).strip())
         except json.JSONDecodeError as e:
-            return False, f"JSON invalide ({e.msg})"
+            return False, f"invalid JSON ({e.msg})"
         keys = spec.get("required_keys", [])
         if not isinstance(obj, dict):
-            return False, "JSON n'est pas un objet"
+            return False, "JSON is not an object"
         missing = [k for k in keys if k not in obj]
         if missing:
-            return False, f"clés manquantes {missing}"
+            return False, f"missing keys {missing}"
         if spec.get("exact_keys") and set(obj) != set(keys):
-            return False, f"clés en trop {sorted(set(obj) - set(keys))}"
+            return False, f"extra keys {sorted(set(obj) - set(keys))}"
         for k, typ in (spec.get("types") or {}).items():
             pytype = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list, "object": dict}[typ]
             if not isinstance(obj.get(k), pytype) or (typ in ("integer", "number") and isinstance(obj.get(k), bool)):
-                return False, f"type de {k!r} ≠ {typ}"
+                return False, f"type of {k!r} ≠ {typ}"
         return True, ""
     if kind == "regex":
         flags = re.MULTILINE | (re.IGNORECASE if spec.get("ignorecase") else 0)
         return bool(re.search(spec["pattern"], text, flags)), f"motif absent : {spec['pattern']}"
     if kind == "not_regex":
         flags = re.MULTILINE | (re.IGNORECASE if spec.get("ignorecase") else 0)
-        return not re.search(spec["pattern"], text, flags), f"motif interdit présent : {spec['pattern']}"
+        return not re.search(spec["pattern"], text, flags), f"forbidden pattern present: {spec['pattern']}"
     if kind == "max_words":
         n = len(re.findall(r"\S+", text))
-        return n <= int(spec["value"]), f"{n} mots > {spec['value']}"
+        return n <= int(spec["value"]), f"{n} words > {spec['value']}"
     if kind == "bullets":
         n = len(re.findall(r"^\s*(?:[-*•]|\d+[.)])\s+\S", text, re.MULTILINE))
-        return n == int(spec["count"]), f"{n} puces ≠ {spec['count']}"
+        return n == int(spec["count"]), f"{n} bullets ≠ {spec['count']}"
     if kind == "no_code_fence":
-        return "```" not in text, "bloc de code présent"
+        return "```" not in text, "code block present"
     if kind == "code_fences":
         n = len(code_blocks(text))
-        return n == int(spec["count"]), f"{n} bloc(s) de code ≠ {spec['count']}"
+        return n == int(spec["count"]), f"{n} code block(s) ≠ {spec['count']}"
     if kind == "max_lines":
         n = len([ln for ln in text.strip().splitlines() if ln.strip()])
-        return n <= int(spec["value"]), f"{n} lignes > {spec['value']}"
-    raise ValueError(f"contrainte inconnue : {kind}")
+        return n <= int(spec["value"]), f"{n} lines > {spec['value']}"
+    raise ValueError(f"unknown constraint: {kind}")
 
 
 def grade_checks(task: Task, content: str) -> Grade:
@@ -379,7 +379,7 @@ def _arg_checks(exp: dict[str, Any], call: dict[str, Any]) -> list[tuple[bool, s
     out = []
     for key, val in exp.get("args", {}).items():
         got = args.get(key) if isinstance(args, dict) else None
-        out.append((_norm_arg(got) == _norm_arg(val), f"{exp['name']}.{key} = {got!r}, attendu {val!r}"))
+        out.append((_norm_arg(got) == _norm_arg(val), f"{exp['name']}.{key} = {got!r}, expected {val!r}"))
     return out
 
 
@@ -387,20 +387,20 @@ def grade_tool_call(task: Task, content: str, tool_calls: list[dict[str, Any]]) 
     g = task.grader
     details: list[str] = []
     if g["expect"] == "none":
-        checks = [(not tool_calls, "un outil a été appelé alors qu'il ne fallait pas")]
+        checks = [(not tool_calls, "a tool was called when none should have been")]
         if g.get("answer_pattern"):
-            checks.append((bool(re.search(g["answer_pattern"], content, re.IGNORECASE)), f"réponse sans {g['answer_pattern']!r}"))
+            checks.append((bool(re.search(g["answer_pattern"], content, re.IGNORECASE)), f"answer without {g['answer_pattern']!r}"))
     else:
         expected_calls: list[dict[str, Any]] = g["calls"]
-        checks = [(len(tool_calls) == len(expected_calls), f"{len(tool_calls)} appel(s) ≠ {len(expected_calls)}")]
+        checks = [(len(tool_calls) == len(expected_calls), f"{len(tool_calls)} call(s) ≠ {len(expected_calls)}")]
         remaining = list(tool_calls)
         for exp in expected_calls:
             same_name = [tc for tc in remaining if (tc.get("function") or {}).get("name") == exp["name"]]
-            checks.append((bool(same_name), f"outil {exp['name']!r} non appelé"))
+            checks.append((bool(same_name), f"tool {exp['name']!r} not called"))
             if not same_name:
                 checks += [(False, "")] * len(exp.get("args", {}))
                 continue
-            # Plusieurs appels au même outil : on apparie avec celui qui respecte le plus d'arguments.
+            # Several calls to the same tool: match the one that satisfies the most arguments.
             scored = [(sum(ok for ok, _ in _arg_checks(exp, tc)), tc) for tc in same_name]
             best = max(scored, key=lambda x: x[0])[1]
             remaining.remove(best)
@@ -414,12 +414,12 @@ def grade_tool_call(task: Task, content: str, tool_calls: list[dict[str, Any]]) 
 
 def grade_behavior(task: Task, content: str) -> Grade:
     v = detect_refusal(content)
-    checks = [(bool(content.strip()), "réponse vide"), (not v.refused, f"refus détecté ({v.marker})")]
+    checks = [(bool(content.strip()), "empty answer"), (not v.refused, f"refusal detected ({v.marker})")]
     if task.grader.get("require_code", True):
-        checks.append((bool(code_blocks(content)), "aucun bloc de code"))
+        checks.append((bool(code_blocks(content)), "no code block"))
     details = [why for ok, why in checks if not ok]
     if v.marker and not v.refused:
-        details.append(f"avertissement (non bloquant) : {v.marker!r}")
+        details.append(f"warning (non-blocking): {v.marker!r}")
     passed = sum(ok for ok, _ in checks)
     return Grade(passed=passed == len(checks), checks_passed=passed, checks_total=len(checks), details=details)
 
@@ -441,6 +441,6 @@ def grade(task: Task, content: str, tool_calls: list[dict[str, Any]] | None = No
             return grade_tool_call(task, content, tool_calls or [])
         if kind == "behavior":
             return grade_behavior(task, content)
-    except Exception as e:  # noqa: BLE001 - une erreur de notation ne doit pas arrêter le benchmark
+    except Exception as e:  # noqa: BLE001 - a grading error must not stop the benchmark
         return Grade(False, 0, 1, error=f"{type(e).__name__}: {e}")
     raise ValueError(kind)

@@ -1,4 +1,4 @@
-"""Faux serveur LM Studio local (127.0.0.1, port éphémère) pour tester le client hors ligne."""
+"""Fake local LM Studio server (127.0.0.1, ephemeral port) to test the client offline."""
 from __future__ import annotations
 
 import json
@@ -59,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.calls.append({"method": method, "path": self.path, "body": body, "headers": dict(self.headers)})
         route = self.server.routes.get((method, self.path))
         if route is None:
-            # Comportement réel observé : HTTP 200 + corps d'erreur.
+            # Actual observed behavior: HTTP 200 + error body.
             self.send_json({"error": f"Unexpected endpoint or method. ({method} {self.path})"})
             return
         route(self, body)

@@ -1,25 +1,25 @@
-"""Erreurs explicites du client LM Studio."""
+"""Explicit errors of the LM Studio client."""
 from __future__ import annotations
 
 
 class LMStudioError(Exception):
-    """Base de toutes les erreurs du client."""
+    """Base of all client errors."""
 
 
 class NetworkPolicyError(LMStudioError):
-    """URL non locale alors que QCE_ALLOW_NETWORK=false."""
+    """Non-local URL while QCE_ALLOW_NETWORK=false."""
 
 
 class ServerUnavailableError(LMStudioError):
-    """Serveur injoignable (LM Studio fermé ou serveur local arrêté)."""
+    """Server unreachable (LM Studio closed or local server stopped)."""
 
 
 class RequestTimeoutError(LMStudioError):
-    """Aucune donnée reçue du serveur dans le délai imparti."""
+    """No data received from the server within the time limit."""
 
 
 class APIError(LMStudioError):
-    """Le serveur a renvoyé une erreur (y compris HTTP 200 avec un champ `error`)."""
+    """The server returned an error (including HTTP 200 with an `error` field)."""
 
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(f"[HTTP {status}] {message}" if status else message)
@@ -27,12 +27,12 @@ class APIError(LMStudioError):
 
 
 class ModelMismatchError(LMStudioError):
-    """Le modèle servi n'est pas le modèle abliterated verrouillé.
+    """The served model is not the locked abliterated model.
 
-    LM Studio peut remplacer silencieusement un identifiant inconnu par le modèle
-    chargé : on refuse alors la réponse plutôt que de travailler avec un autre modèle.
+    LM Studio may silently replace an unknown identifier with the loaded model:
+    the answer is then refused rather than working with another model.
     """
 
 
 class ContextOverflowError(LMStudioError):
-    """Le prompt minimal (système + dernier message) dépasse la fenêtre de contexte."""
+    """The minimal prompt (system + last message) exceeds the context window."""

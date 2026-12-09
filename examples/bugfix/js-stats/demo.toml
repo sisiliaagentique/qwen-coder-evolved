@@ -1,6 +1,6 @@
 language = "javascript"
 test = "node --test"
-description = "Médiane : le tri par défaut de JavaScript est lexicographique."
+description = "Median: JavaScript's default sort is lexicographic."
 [reference_fix]
 file = "stats.js"
 old = "const sorted = [...values].sort();"

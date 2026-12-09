@@ -21,20 +21,20 @@ import type {
 } from "./types";
 
 const decisionStyles: Record<ToolDecision, string> = {
-  autorisé: "success",
-  refusé: "danger",
-  invalide: "warning",
-  erreur: "danger",
-  répété: "warning",
+  allowed: "success",
+  denied: "danger",
+  invalid: "warning",
+  error: "danger",
+  repeated: "warning",
 };
 
-/** Display labels; the values themselves are the engine protocol and stay unchanged. */
+/** Display labels for the engine's decision values. */
 export const decisionLabels: Record<ToolDecision, string> = {
-  autorisé: "allowed",
-  refusé: "denied",
-  invalide: "invalid",
-  erreur: "error",
-  répété: "repeated",
+  allowed: "allowed",
+  denied: "denied",
+  invalid: "invalid",
+  error: "error",
+  repeated: "repeated",
 };
 
 export function DecisionBadge({ decision }: { decision: ToolDecision }) {
