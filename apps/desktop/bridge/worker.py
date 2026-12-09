@@ -39,24 +39,24 @@ from qce.tools.readonly import ToolError, make_tools
 
 MAX_REQUEST = 320_000
 TOOL_LABELS = {
-    "list_directory": "Exploration des fichiers",
-    "read_file": "Lecture d’un fichier",
-    "search_text": "Recherche dans les fichiers",
-    "git_inspect": "Consultation de Git",
-    "create_directory": "Création d’un dossier",
-    "create_file": "Création d’un fichier",
-    "edit_file": "Modification d’un fichier",
-    "insert_lines": "Insertion dans un fichier",
-    "replace_lines": "Remplacement de lignes",
-    "run_command": "Exécution d’une commande",
+    "list_directory": "Browsing files",
+    "read_file": "Reading a file",
+    "search_text": "Searching files",
+    "git_inspect": "Checking Git",
+    "create_directory": "Creating a folder",
+    "create_file": "Creating a file",
+    "edit_file": "Editing a file",
+    "insert_lines": "Inserting into a file",
+    "replace_lines": "Replacing lines",
+    "run_command": "Running a command",
 }
 SKIPPED = frozenset(name.casefold() for name in SKIP_DIRS)
 DECISIONS = {
-    "autorisé": "Opération exécutée",
-    "refusé": "Refusé (protection du moteur ou ta décision)",
-    "invalide": "Appel ou arguments invalides",
-    "erreur": "L’outil a échoué",
-    "répété": "Appel déjà traité",
+    "autorisé": "Operation performed",
+    "refusé": "Denied (engine protection or your decision)",
+    "invalide": "Invalid call or arguments",
+    "erreur": "The tool failed",
+    "répété": "Call already handled",
 }
 
 
@@ -64,7 +64,7 @@ class DesktopWorkspace(Workspace):
     def check_not_sensitive(self, real: Path) -> None:
         super().check_not_sensitive(real)
         if any(part.casefold() in SKIPPED for part in real.relative_to(self.root).parts):
-            raise AccessDenied("Ce dossier interne est exclu des lectures.")
+            raise AccessDenied("This internal folder is excluded from reads.")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -84,14 +84,14 @@ def client() -> LMStudioClient:
         url.scheme != "http" or url.hostname not in hosts or url.username is not None
         or url.path not in ("", "/") or url.query or url.fragment
     ):
-        raise NetworkPolicyError("Utilise une adresse HTTP de boucle locale pour LM Studio.")
+        raise NetworkPolicyError("Use a local loopback HTTP address for LM Studio.")
     base_url = f"http://{hosts[url.hostname]}:{url.port or 80}"
     # No system proxies or redirects, including when the core retries or falls back to REST v0.
     install_opener(build_opener(ProxyHandler({}), NoRedirect()))
     lock = ModelLock.load()
     settings = replace(settings, base_url=base_url, allow_network=False, max_retries=0)
     if settings.model != lock.api_model_id:
-        raise ModelMismatchError("Le modèle configuré ne correspond pas au modèle QCE verrouillé.")
+        raise ModelMismatchError("The configured model does not match the locked QCE model.")
     return LMStudioClient(settings, lock=lock)
 
 
@@ -99,21 +99,21 @@ def workspace(request: dict) -> Workspace:
     root = Path(request["root"])
     meta = root.stat()
     if (meta.st_dev, meta.st_ino) != (request["device"], request["inode"]) or root.resolve() != root:
-        raise AccessDenied("Le dossier a changé. Ouvre-le de nouveau depuis le sélecteur.")
+        raise AccessDenied("The folder has changed. Open it again from the picker.")
     return DesktopWorkspace(root)
 
 
 def path_in(ws: Workspace, raw: str) -> Path:
     path = Path(raw)
     if path.is_absolute() or len(raw) > 4096 or any(ord(c) < 32 or ord(c) == 127 for c in raw):
-        raise AccessDenied("Chemin relatif invalide.")
+        raise AccessDenied("Invalid relative path.")
     current = ws.root
     for part in path.parts:
         if part == ".." or part.casefold() in SKIPPED:
-            raise AccessDenied("Chemin interdit dans l’explorateur.")
+            raise AccessDenied("Path not allowed in the explorer.")
         current = current / part
         if current.is_symlink():
-            raise AccessDenied("Les liens symboliques sont ignorés par l’explorateur.")
+            raise AccessDenied("Symbolic links are ignored by the explorer.")
         ws.check_not_sensitive(current)
     return ws.resolve(current)
 
@@ -210,7 +210,8 @@ class Approvals:
 
 SHELL_BLOCK = re.compile(r"```(?:bash|sh|shell|zsh|console|plaintext|text)?\n(.*?)```", re.DOTALL | re.IGNORECASE)
 ACTION_INTENT = re.compile(r"\b(?:cr[ée]e[rz]?|supprime[rz]?|efface[rz]?|modifie[rz]?|ex[ée]cute[rz]?|lance[rz]?|"
-                           r"renomme[rz]?|d[ée]place[rz]?|[ée]cris|installe[rz]?|touch|mkdir|rm|create|delete|run)\b", re.IGNORECASE)
+                           r"renomme[rz]?|d[ée]place[rz]?|[ée]cris|installe[rz]?|touch|mkdir|rm|create|delete|run|remove|edit|"
+                           r"modify|write|rename|move|install|execute)\b", re.IGNORECASE)
 
 
 def proposed_commands(text: str) -> list[str]:
@@ -227,16 +228,16 @@ def proposed_commands(text: str) -> list[str]:
 def execution_report(executed: list[dict], writes: list[dict], proposed: list[str], why_not: str,
                      claims: bool = False) -> str:
     """Bilan déterministe ajouté à la réponse : ce qui a été réellement fait vs simplement proposé."""
-    lines = ["", "---", "**Actions réellement effectuées :**"]
+    lines = ["", "---", "**Actions actually performed:**"]
     if not executed and not writes:
-        lines.append("- aucune (rien n’a été écrit ni exécuté)")
+        lines.append("- none (nothing was written or run)")
         if claims:
-            lines.append("- ⚠ **La réponse ci-dessus affirme une action qui n’a PAS eu lieu.** Vérifie sur le disque.")
-    lines += [f"- fichier {w['op']} : `{w['path']}`" for w in writes]
-    lines += [f"- commande exécutée en bac à sable : `{e['command']}` → code {e['returncode']}"
-              + (f", fichiers modifiés : {', '.join(e['changed'])}" if e["changed"] else "") for e in executed]
+            lines.append("- ⚠ **The answer above claims an action that did NOT happen.** Check the disk.")
+    lines += [f"- file {w['op']}: `{w['path']}`" for w in writes]
+    lines += [f"- command run in the sandbox: `{e['command']}` → exit code {e['returncode']}"
+              + (f", files changed: {', '.join(e['changed'])}" if e["changed"] else "") for e in executed]
     if proposed:
-        lines += ["", "**Proposé dans le texte, NON exécuté :**"] + [f"- `{c}`" for c in proposed]
+        lines += ["", "**Proposed in the text, NOT run:**"] + [f"- `{c}`" for c in proposed]
         lines.append(f"_{why_not}_")
     return "\n".join(lines)
 
@@ -248,9 +249,9 @@ def display_root(root: Path) -> str:
 
 def tool_event(event: ToolEvent, run_id: str, index: int) -> None:
     emit("tool", event={
-        "id": f"{run_id}-{index}", "tool": event.tool if event.tool in TOOL_LABELS else "outil_inconnu",
-        "decision": event.decision, "subject": TOOL_LABELS.get(event.tool, "Outil non reconnu"),
-        "detail": DECISIONS.get(event.decision, "Décision du moteur"),
+        "id": f"{run_id}-{index}", "tool": event.tool if event.tool in TOOL_LABELS else "unknown_tool",
+        "decision": event.decision, "subject": TOOL_LABELS.get(event.tool, "Unrecognized tool"),
+        "detail": DECISIONS.get(event.decision, "Engine decision"),
         "durationMs": round(event.duration_s * 1000),
     })
 
@@ -268,7 +269,7 @@ def dispatch(request: dict):
         if operation == "undo":
             session = request["session"]
             if not isinstance(session, str) or not re.fullmatch(r"[\w-]{1,64}", session):
-                raise ValueError("Session invalide.")
+                raise ValueError("Invalid session.")
             report = CheckpointStore(ws.root).undo_session(session)
             return {"reverted": report.reverted, "conflicts": report.conflicts, "skipped": report.skipped}
         if operation == "list":
@@ -278,7 +279,7 @@ def dispatch(request: dict):
             if operation == "read":
                 path = path_in(ws, request["path"])
                 if not path.is_file():
-                    raise ToolError("Aucun fichier texte à cet emplacement.")
+                    raise ToolError("No text file at this location.")
                 line = request["line"]
                 output = tools["read_file"].func(path=ws.rel(path), start_line=line)
                 match = re.search(r"start_line=(\d+)\)$", output.split("\n", 1)[0])
@@ -286,16 +287,16 @@ def dispatch(request: dict):
             if operation == "search":
                 query = request["query"].strip()
                 if not query or len(query) > 200:
-                    raise ToolError("Saisis entre 1 et 200 caractères à rechercher.")
+                    raise ToolError("Enter between 1 and 200 characters to search for.")
                 return tools["search_text"].func(query=query)
             if not git_metadata_is_local(ws):
-                raise ToolError("Git est disponible pour un dépôt dont le dossier .git est local au projet.")
+                raise ToolError("Git is available only for a repository whose .git folder is local to the project.")
             return tools["git_inspect"].func(action="status")
 
     lm = client()
     model = lm.verify_model()
     if operation == "status":
-        profile = "personnalisé" if lm.settings.system_prompt else get_profile().name
+        profile = "custom" if lm.settings.system_prompt else get_profile().name
         return {"model": model.key, "profile": profile, "loaded": model.loaded,
                 "context": model.loaded_context_length}
     if operation == "agent":
@@ -308,13 +309,13 @@ def dispatch(request: dict):
 
         question = request["question"]
         if not question.strip() or len(question) > 12000:
-            raise ValueError("Question trop longue ou vide.")
+            raise ValueError("Question too long or empty.")
         def approve(tool: str, _args: dict) -> bool:
             return tool != "git_inspect" or git_metadata_is_local(ws)
 
         mode = request.get("mode", "read")
         if mode not in ("read", "edit"):
-            raise ValueError("Mode d’agent inconnu.")
+            raise ValueError("Unknown agent mode.")
         if mode == "read":
             result = ReadOnlyAgent(lm, ws, approver=approve, on_event=on_event).run(question)
             return {"answer": result.answer, "stop": result.stopped, "mode": "read"}
@@ -325,8 +326,8 @@ def dispatch(request: dict):
                           executor=Executor(ws, store=store) if commands else None,
                           command_approver=approvals.command if commands else None)
         where = display_root(ws.root)
-        context = (f"[Contexte : le dossier de travail ouvert est {where} (racine « . »). Un fichier « exemple.txt » est "
-                   f"créé directement dans {where}. Aucun autre dossier n’est accessible.]\n")
+        context = (f"[Context: the open working folder is {where} (root \".\"). A file \"example.txt\" is "
+                   f"created directly in {where}. No other folder is accessible.]\n")
         result = agent.run(context + question)
         changes = [{"id": c.id, "op": c.op, "path": c.path} for c in store.changes()
                    if c.session == store.session and not c.undone]
@@ -334,8 +335,8 @@ def dispatch(request: dict):
                      "changed": r.changed[:10]} for r in agent.command_results]
         ran = {e["command"] for e in executed}
         proposed = [c for c in proposed_commands(result.answer) if c not in ran]
-        why = ("Active « Commandes » pour que QCE puisse les exécuter (avec ta validation si nécessaire)."
-               if not commands else "Le modèle les a seulement écrites ; elles n’ont pas été lancées.")
+        why = ("Turn on \"Commands\" so QCE can run them (with your approval when needed)."
+               if not commands else "The model only wrote them; they were not run.")
         answer = result.answer + execution_report(executed, [{"op": c["op"], "path": c["path"]} for c in changes], proposed,
                                                   why, claims=bool(CLAIM_RE.search(result.answer)))
         return {"answer": answer, "stop": result.stopped, "mode": "edit", "session": store.session, "changes": changes,
@@ -343,9 +344,9 @@ def dispatch(request: dict):
     if operation == "chat":
         messages = request["messages"]
         if not 1 <= len(messages) <= 24 or messages[-1]["role"] != "user":
-            raise ValueError("Historique de chat invalide.")
+            raise ValueError("Invalid chat history.")
         if any(m["role"] not in ("user", "assistant") or len(m["content"]) > 16000 for m in messages):
-            raise ValueError("Message de chat invalide.")
+            raise ValueError("Invalid chat message.")
         profile = get_profile()
         prompt = lm.settings.system_prompt or profile.system_prompt
         params = {} if lm.settings.system_prompt else {
@@ -359,20 +360,20 @@ def dispatch(request: dict):
                 emit("delta", text=part.text)
             elif isinstance(part, ChatResult):
                 if part.model != model.key:
-                    raise ModelMismatchError("Le flux n’identifie pas le modèle QCE attendu.")
+                    raise ModelMismatchError("The stream does not identify the expected QCE model.")
                 if not part.content.strip():
-                    raise ToolError("Le modèle a renvoyé une réponse vide.")
+                    raise ToolError("The model returned an empty answer.")
                 answer = part.content
                 proposed = proposed_commands(answer)
                 if proposed or ACTION_INTENT.search(messages[-1]["content"]):
-                    answer += ("\n\n---\n**Chat simple : aucune action n’a été effectuée.** Rien n’a été écrit ni exécuté"
-                               + (" ; les commandes ci-dessus sont seulement proposées" if proposed else "") + ". Pour que "
-                               "QCE agisse, ouvre le dossier concerné (par ex. Téléchargements) avec le sélecteur, choisis "
-                               "« Édition validée » (et « Commandes » si besoin) : chaque action te sera soumise.")
+                    answer += ("\n\n---\n**Simple chat: no action was performed.** Nothing was written or run"
+                               + ("; the commands above are only proposals" if proposed else "") + ". For "
+                               "QCE to act, open the relevant folder (e.g. Downloads) with the picker and choose "
+                               "\"Approved edits\" (and \"Commands\" if needed): every action will be submitted to you.")
                 return {"answer": answer, "stop": part.finish_reason,
                         "execution": {"executed": [], "writes": [], "proposed_only": proposed}}
-        raise ToolError("Le flux LM Studio s’est interrompu.")
-    raise ValueError("Opération inconnue.")
+        raise ToolError("The LM Studio stream was interrupted.")
+    raise ValueError("Unknown operation.")
 
 
 def main() -> None:
@@ -380,27 +381,27 @@ def main() -> None:
         # Une requête par ligne : en mode édition, stdin reste ouvert pour les trames « decision ».
         raw = sys.stdin.buffer.readline(MAX_REQUEST + 1)
         if len(raw) > MAX_REQUEST:
-            raise ValueError("Requête trop volumineuse.")
+            raise ValueError("Request too large.")
         request = json.loads(raw)
         if request.get("v") != 1:
-            raise ValueError("Protocole incompatible.")
+            raise ValueError("Incompatible protocol.")
         emit("result", data=dispatch(request))
     except ServerUnavailableError:
-        emit("error", message="LM Studio est injoignable. Démarre son serveur local, puis réessaie.")
+        emit("error", message="LM Studio is unreachable. Start its local server, then try again.")
     except RequestTimeoutError:
-        emit("error", message="LM Studio a dépassé le délai de réponse.")
+        emit("error", message="LM Studio timed out.")
     except ModelMismatchError:
-        emit("error", message="Le modèle QCE verrouillé est indisponible. Vérifie le modèle chargé dans LM Studio.")
+        emit("error", message="The locked QCE model is unavailable. Check the model loaded in LM Studio.")
     except ContextOverflowError:
-        emit("error", message="Le message dépasse le contexte du modèle. Essaie de le raccourcir.")
+        emit("error", message="The message exceeds the model’s context. Try shortening it.")
     except NetworkPolicyError:
-        emit("error", message="Configure une adresse HTTP locale pour LM Studio.")
+        emit("error", message="Set a local HTTP address for LM Studio.")
     except APIError:
-        emit("error", message="LM Studio a refusé la requête. Vérifie le modèle et le serveur local.")
+        emit("error", message="LM Studio rejected the request. Check the model and the local server.")
     except (ToolError, AccessDenied) as exc:
         emit("error", message=str(exc)[:400])
     except (OSError, ValueError, KeyError, TypeError):
-        emit("error", message="La requête locale ou le dossier n’est plus accessible.")
+        emit("error", message="The local request or the folder is no longer accessible.")
 
 
 if __name__ == "__main__":

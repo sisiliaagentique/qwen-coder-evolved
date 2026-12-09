@@ -28,10 +28,19 @@ const decisionStyles: Record<ToolDecision, string> = {
   répété: "warning",
 };
 
+/** Display labels; the values themselves are the engine protocol and stay unchanged. */
+export const decisionLabels: Record<ToolDecision, string> = {
+  autorisé: "allowed",
+  refusé: "denied",
+  invalide: "invalid",
+  erreur: "error",
+  répété: "repeated",
+};
+
 export function DecisionBadge({ decision }: { decision: ToolDecision }) {
   return (
     <span className={`decision decision-${decisionStyles[decision]}`}>
-      {decision}
+      {decisionLabels[decision]}
     </span>
   );
 }
@@ -126,8 +135,8 @@ function FileTree({
 }
 
 const tabs = [
-  { id: "files", label: "Fichiers", icon: Folder },
-  { id: "search", label: "Recherche", icon: Search },
+  { id: "files", label: "Files", icon: Folder },
+  { id: "search", label: "Search", icon: Search },
   { id: "git", label: "Git", icon: GitBranch },
 ] as const;
 
@@ -169,25 +178,21 @@ export function Inspector({
       className="inspector"
       ref={panelRef}
       inert={inert}
-      aria-label="Panneau de contexte"
+      aria-label="Context panel"
     >
       <div className="inspector-heading">
-        <h2>Contexte</h2>
+        <h2>Context</h2>
         <button
           className="icon-button mobile-close"
           type="button"
-          title="Fermer le contexte"
-          aria-label="Fermer le contexte"
+          title="Close context"
+          aria-label="Close context"
           onClick={onClose}
         >
           <X size={17} />
         </button>
       </div>
-      <div
-        className="inspector-tabs"
-        role="group"
-        aria-label="Vues du contexte"
-      >
+      <div className="inspector-tabs" role="group" aria-label="Context views">
         {tabs.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -205,7 +210,7 @@ export function Inspector({
         {native ? (
           workspace.id === "chat" ? (
             <p className="panel-empty">
-              Ouvre un dossier pour explorer ses fichiers et consulter Git.
+              Open a folder to browse its files and check Git.
             </p>
           ) : (
             <LiveFiles key={tab} id={workspace.id} tab={tab} />
@@ -217,9 +222,9 @@ export function Inspector({
                 <>
                   <div className="section-caption">
                     <ChevronDown size={14} />
-                    <h3>Arborescence</h3>
+                    <h3>File tree</h3>
                     <span className="caption-note">
-                      {workspace.files.length} fichiers
+                      {workspace.files.length} files
                     </span>
                   </div>
                   <FileTree
@@ -235,18 +240,18 @@ export function Inspector({
                     <Search size={15} />
                     <input
                       type="search"
-                      aria-label="Rechercher dans les fichiers de démo"
-                      placeholder="Nom ou contenu…"
+                      aria-label="Search the demo files"
+                      placeholder="Name or content…"
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                     />
                   </label>
                   {search && matches.length === 0 ? (
-                    <p className="panel-empty">Aucun fichier trouvé.</p>
+                    <p className="panel-empty">No files found.</p>
                   ) : null}
                   {!search && (
                     <p className="panel-empty">
-                      Recherche dans les fichiers fictifs du workspace.
+                      Searches the sample workspace files.
                     </p>
                   )}
                   <ul className="search-results">
@@ -270,22 +275,22 @@ export function Inspector({
                   <div>
                     <GitBranch size={16} />
                     <strong>{workspace.branch}</strong>
-                    <span className="chip">Simulé</span>
+                    <span className="chip">Simulated</span>
                   </div>
-                  <p>Aucun changement dans le dépôt fictif.</p>
+                  <p>No changes in the sample repository.</p>
                 </div>
               )}
             </div>
             {preview && selected && tab !== "git" && (
-              <section className="file-preview" aria-label="Aperçu du fichier">
+              <section className="file-preview" aria-label="File preview">
                 <div>
                   <LockKeyhole size={13} />
                   <span title={selected.path}>{selected.path}</span>
                   <button
                     className="icon-button"
                     type="button"
-                    title="Fermer l’aperçu"
-                    aria-label="Fermer l’aperçu"
+                    title="Close preview"
+                    aria-label="Close preview"
                     onClick={() => setPreview(false)}
                   >
                     <X size={14} />
@@ -301,15 +306,15 @@ export function Inspector({
       <div className="inspector-section activity-area">
         <div className="section-caption">
           <Activity size={15} />
-          <h3>{native ? "Activité de l’agent" : "Activité simulée"}</h3>
+          <h3>{native ? "Agent activity" : "Simulated activity"}</h3>
           <span className="counter">{events.length}</span>
         </div>
         {events.length === 0 ? (
-          <p className="panel-empty">Aucune action pour cette conversation.</p>
+          <p className="panel-empty">No actions in this conversation.</p>
         ) : (
           <ol
             className="activity-list"
-            aria-label={native ? "Actions de l’agent" : "Actions simulées"}
+            aria-label={native ? "Agent actions" : "Simulated actions"}
           >
             {events.slice(-12).map((event) => (
               <li key={event.id}>
@@ -329,7 +334,7 @@ export function Inspector({
         )}
       </div>
       <div className="inspector-footer">
-        <LockKeyhole size={13} /> Accès en lecture seule
+        <LockKeyhole size={13} /> Read-only access
       </div>
     </aside>
   );

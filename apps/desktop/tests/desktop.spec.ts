@@ -1,147 +1,143 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("démo identifiée, fichiers en lecture seule et audit filtrable", async ({
+test("demo is labeled, files are read-only and the audit log filters", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByText("Mode démo", { exact: true })).toBeVisible();
-  await expect(page.getByText("Modèle simulé", { exact: true })).toBeVisible();
+  await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Inspection du workspace" }),
+    page.getByText("Simulated model", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Workspace inspection" }),
   ).toBeVisible();
 
   const context = page.getByRole("complementary", {
-    name: "Panneau de contexte",
+    name: "Context panel",
   });
   await context.getByRole("button", { name: "policy.py", exact: true }).click();
   await expect(
-    context.getByRole("region", { name: "Aperçu du fichier" }),
+    context.getByRole("region", { name: "File preview" }),
   ).toContainText("max_read_lines = 80");
   await expect(
-    context.getByRole("region", { name: "Aperçu du fichier" }),
+    context.getByRole("region", { name: "File preview" }),
   ).toBeInViewport({ ratio: 1 });
-  await context.getByRole("button", { name: "Recherche", exact: true }).click();
+  await context.getByRole("button", { name: "Search", exact: true }).click();
   const search = context.getByRole("searchbox");
-  await search.fill("aucun-résultat");
-  await expect(context.getByText("Aucun fichier trouvé.")).toBeVisible();
+  await search.fill("no-such-result");
+  await expect(context.getByText("No files found.")).toBeVisible();
   await search.fill("max_iterations");
   await expect(
     context.getByRole("button", { name: "src/qce/policy.py" }),
   ).toBeVisible();
   await context.getByRole("button", { name: "Git", exact: true }).click();
   await expect(
-    context.getByText("Aucun changement dans le dépôt fictif."),
+    context.getByText("No changes in the sample repository."),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Journal d’audit" }).click();
-  await page.getByLabel("Décision").selectOption("refusé");
+  await page.getByRole("button", { name: "Audit log" }).click();
+  await page.getByLabel("Decision").selectOption("refusé");
   await expect(page.getByRole("row")).toHaveCount(2);
-  await expect(page.getByText(".env · Fichier sensible")).toBeVisible();
-  await page.getByLabel("Décision").selectOption("répété");
-  await expect(page.getByText("Aucun événement pour ce filtre.")).toBeVisible();
+  await expect(page.getByText(".env · Sensitive file")).toBeVisible();
+  await page.getByLabel("Decision").selectOption("répété");
+  await expect(page.getByText("No events for this filter.")).toBeVisible();
 });
 
-test("nouvelle conversation, envoi clavier, réponse et copie de code", async ({
+test("new conversation, keyboard send, answer and code copy", async ({
   context,
   page,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
-  await page.getByRole("button", { name: "Nouvelle conversation" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
   await expect(
-    page.getByRole("heading", { name: "Une nouvelle conversation" }),
+    page.getByRole("heading", { name: "A new conversation" }),
   ).toBeVisible();
   const input = page.getByRole("textbox", {
-    name: "Message à Qwen Coder Evolved",
+    name: "Message to Qwen Coder Evolved",
   });
-  await input.fill("Présente ce projet");
+  await input.fill("Describe this project");
   await input.press("Shift+Enter");
   await input.press("a");
-  await expect(input).toHaveValue("Présente ce projet\na");
+  await expect(input).toHaveValue("Describe this project\na");
   await input.press("Enter");
   await expect(page.getByRole("status")).toContainText(
-    "Réponse simulée en cours",
+    "Simulated answer in progress",
   );
+  await expect(page.getByText("Demo answer.", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Réponse de démonstration.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("list", { name: "Actions simulées" }).getByRole("listitem"),
+    page.getByRole("list", { name: "Simulated actions" }).getByRole("listitem"),
   ).toHaveCount(2);
-  await page.getByRole("button", { name: "Copier le code" }).click();
-  await expect(page.getByText("Copié", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
     "from .policy import Limits",
   );
 });
 
-test("annulation de la démo et scénario modèle indisponible", async ({
-  page,
-}) => {
+test("demo cancellation and unavailable-model scenario", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "bac-a-sable" }).click();
+  await page.getByRole("button", { name: "sandbox" }).click();
   const input = page.getByRole("textbox", {
-    name: "Message à Qwen Coder Evolved",
+    name: "Message to Qwen Coder Evolved",
   });
-  await input.fill("Inspection de la démo");
+  await input.fill("Demo inspection");
   await input.press("Enter");
-  await page.getByRole("button", { name: "Arrêter la simulation" }).click();
+  await page.getByRole("button", { name: "Stop the simulation" }).click();
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(
-    page.getByRole("article", { name: "Message de Qwen Coder Evolved" }),
+    page.getByRole("article", { name: "Message from Qwen Coder Evolved" }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-  await page.getByLabel("Scénario de démo").selectOption("unavailable");
-  await page.getByRole("button", { name: /Inspection de la démo/ }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Demo scenario").selectOption("unavailable");
+  await page.getByRole("button", { name: /Demo inspection/ }).click();
   await input.fill("Un autre message");
   await input.press("Enter");
   await expect(page.getByRole("alert")).toContainText(
-    "Modèle indisponible dans ce scénario",
+    "Model unavailable in this scenario",
   );
   await expect(
-    page.getByRole("article", { name: "Message de Qwen Coder Evolved" }),
+    page.getByRole("article", { name: "Message from Qwen Coder Evolved" }),
   ).toHaveCount(0);
 });
 
-test("navigation et contexte accessibles dans une petite fenêtre", async ({
+test("navigation and context stay accessible in a small window", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 540 });
   await page.goto("/");
   await page.keyboard.press("Tab");
   const sidebarToggle = page.getByRole("button", {
-    name: "Afficher ou masquer la navigation",
+    name: "Show or hide navigation",
   });
   await expect(sidebarToggle).toBeFocused();
   await sidebarToggle.press("Enter");
   await expect(
-    page.getByRole("complementary", { name: "Navigation principale" }),
+    page.getByRole("complementary", { name: "Main navigation" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
   await expect(sidebarToggle).toBeFocused();
   const contextToggle = page.getByRole("button", {
-    name: "Afficher ou masquer le contexte",
+    name: "Show or hide context",
   });
   await contextToggle.press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Contexte", exact: true }),
+    page.getByRole("heading", { name: "Context", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Fermer le contexte" }).press("Enter");
+  await page.getByRole("button", { name: "Close context" }).press("Enter");
   await expect(contextToggle).toHaveAttribute("aria-expanded", "false");
   await expect(contextToggle).toBeFocused();
   await expect(
-    page.getByRole("textbox", { name: "Message à Qwen Coder Evolved" }),
+    page.getByRole("textbox", { name: "Message to Qwen Coder Evolved" }),
   ).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     640,
   );
 });
 
-test("audit d’accessibilité automatisé de l’écran principal", async ({
-  page,
-}) => {
+test("automated accessibility audit of the main screen", async ({ page }) => {
   await page.goto("/");
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -149,7 +145,7 @@ test("audit d’accessibilité automatisé de l’écran principal", async ({
   expect(result.violations).toEqual([]);
 });
 
-test("le Markdown externe reste du texte et ne charge aucune ressource distante", async ({
+test("external Markdown stays text and loads no remote resources", async ({
   page,
 }) => {
   const outgoing: string[] = [];
@@ -158,7 +154,7 @@ test("le Markdown externe reste du texte et ne charge aucune ressource distante"
     return route.abort();
   });
   await page.goto("/tests/markdown.html");
-  await expect(page.getByText("Texte sûr")).toBeVisible();
+  await expect(page.getByText("Safe text")).toBeVisible();
   await expect(
     page.locator("main script, main iframe, main img, main a"),
   ).toHaveCount(0);

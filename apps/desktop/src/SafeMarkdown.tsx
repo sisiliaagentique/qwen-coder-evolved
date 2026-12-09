@@ -11,7 +11,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
   )
     ? children.props
     : undefined;
-  const language = code?.className?.replace("language-", "") || "texte";
+  const language = code?.className?.replace("language-", "") || "text";
   const source =
     typeof code?.children === "string" ? code.children.trimEnd() : "";
 
@@ -32,15 +32,15 @@ function CodeBlock({ children }: { children: ReactNode }) {
           type="button"
           className="copy-button"
           onClick={copy}
-          aria-label="Copier le code"
+          aria-label="Copy code"
         >
           {copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}
           <span aria-live="polite">
             {copyState === "copied"
-              ? "Copié"
+              ? "Copied"
               : copyState === "error"
-                ? "Échec de copie"
-                : "Copier"}
+                ? "Copy failed"
+                : "Copy"}
           </span>
         </button>
       </div>

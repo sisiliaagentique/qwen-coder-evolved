@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { SafeMarkdown } from "../src/SafeMarkdown";
 
 const hostile = [
-  "**Texte sûr**",
+  "**Safe text**",
   "",
   "<script>window.markdownExecuted = true</script>",
   "",
@@ -10,9 +10,9 @@ const hostile = [
   "",
   '<img src="https://example.invalid/html" onerror="window.markdownExecuted = true">',
   "",
-  "![image externe](https://example.invalid/image)",
+  "![external image](https://example.invalid/image)",
   "",
-  "[Lien externe](https://example.invalid/link) [Lien hostile](javascript:alert%281%29)",
+  "[External link](https://example.invalid/link) [Hostile link](javascript:alert%281%29)",
   "",
   "```text",
   "<img src=x onerror=alert(1)>",

@@ -17,28 +17,28 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
     <section
       className="approval"
       role="alertdialog"
-      aria-label="Validation requise"
+      aria-label="Approval required"
       aria-describedby="approval-summary"
     >
       <header className="approval-head">
         <ShieldAlert size={16} />
         <strong>
-          {isCommand ? "Commande à valider" : "Modification à valider"}
+          {isCommand ? "Command to approve" : "Change to approve"}
         </strong>
         <span id="approval-summary">{request.summary}</span>
       </header>
       {isCommand ? (
         <div className="approval-command">
           <code>{request.summary}</code>
-          <p>Motif : {request.reason}</p>
+          <p>Reason: {request.reason}</p>
           {request.network && (
             <p className="approval-warning">
-              ⚠ Cette commande aura accès au réseau.
+              ⚠ This command will have network access.
             </p>
           )}
           {request.destructive && (
             <p className="approval-warning">
-              ⚠ Commande destructive : vérifie ce qui sera supprimé ou réécrit.
+              ⚠ Destructive command: check what will be deleted or overwritten.
             </p>
           )}
         </div>
@@ -46,7 +46,7 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
         <>
           {request.op === "overwrite" && (
             <p className="approval-warning">
-              ⚠ Remplacement complet d’un fichier existant.
+              ⚠ Full replacement of an existing file.
             </p>
           )}
           {(request.notes ?? []).map((note) => (
@@ -54,7 +54,7 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
               {note}
             </p>
           ))}
-          <pre className="approval-diff" aria-label="Diff proposé">
+          <pre className="approval-diff" aria-label="Proposed diff">
             {(request.diff ?? "").split("\n").map((line, index) => (
               <span
                 key={index}
@@ -77,8 +77,8 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
       {commenting && (
         <textarea
           className="approval-comment"
-          aria-label="Commentaire pour le modèle"
-          placeholder="Explique au modèle ce qu’il doit changer…"
+          aria-label="Comment for the model"
+          placeholder="Tell the model what to change…"
           maxLength={500}
           value={comment}
           onChange={(event) => setComment(event.target.value)}
@@ -86,13 +86,13 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
       )}
       <div className="approval-actions">
         <button className="primary-button" onClick={() => onDecide(true, "")}>
-          <Check size={14} /> {isCommand ? "Exécuter" : "Appliquer"}
+          <Check size={14} /> {isCommand ? "Run" : "Apply"}
         </button>
         <button
           className="secondary-button"
           onClick={() => onDecide(false, "")}
         >
-          <X size={14} /> Refuser
+          <X size={14} /> Deny
         </button>
         {commenting ? (
           <button
@@ -100,14 +100,14 @@ export function ApprovalPanel({ request, onDecide }: ApprovalProps) {
             disabled={!comment.trim()}
             onClick={() => onDecide(false, comment.trim())}
           >
-            <MessageSquareWarning size={14} /> Refuser avec ce commentaire
+            <MessageSquareWarning size={14} /> Deny with this comment
           </button>
         ) : (
           <button
             className="secondary-button"
             onClick={() => setCommenting(true)}
           >
-            <MessageSquareWarning size={14} /> Refuser et commenter
+            <MessageSquareWarning size={14} /> Deny and comment
           </button>
         )}
       </div>

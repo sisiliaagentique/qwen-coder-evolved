@@ -138,14 +138,14 @@ class EditModeTest(unittest.TestCase):
         data = frames[-1]["data"]
         self.assertEqual([e["command"] for e in data["execution"]["executed"]], ["ls"])
         self.assertEqual(data["execution"]["proposed_only"], ["rm -rf build"])
-        self.assertIn("commande exécutée en bac à sable : `ls` → code 0", data["answer"])
-        self.assertIn("Proposé dans le texte, NON exécuté", data["answer"])
+        self.assertIn("command run in the sandbox: `ls` → exit code 0", data["answer"])
+        self.assertIn("Proposed in the text, NOT run", data["answer"])
 
     def test_claimed_action_without_tool_is_flagged(self) -> None:
         with FakeServer() as srv:
             scripted(srv, [completion("Le fichier a été créé avec succès."), completion("Le fichier a été créé avec succès.")])
             frames = run(srv, self.root, [], question="Crée a.txt", mode="edit")
-        self.assertIn("affirme une action qui n’a PAS eu lieu", frames[-1]["data"]["answer"])
+        self.assertIn("claims an action that did NOT happen", frames[-1]["data"]["answer"])
         self.assertFalse((self.root / "a.txt").exists())
 
     def test_chat_mode_never_acts_and_says_so(self) -> None:
@@ -159,7 +159,7 @@ class EditModeTest(unittest.TestCase):
                                  input=json.dumps({"v": 1, "op": "chat", "run_id": "c", "messages": [
                                      {"role": "user", "content": "crée un fichier dans téléchargements"}]}) + "\n", timeout=30)
         data = json.loads(out.stdout.splitlines()[-1])["data"]
-        self.assertIn("aucune action n’a été effectuée", data["answer"])
+        self.assertIn("no action was performed", data["answer"])
         self.assertEqual(data["execution"]["proposed_only"], ["touch ~/Downloads/x.txt"])
         del st
 

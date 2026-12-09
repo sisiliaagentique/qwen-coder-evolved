@@ -14,7 +14,7 @@ fn main() {
             engine::qce_decide,
         ])
         .build(tauri::generate_context!())
-        .expect("Impossible de démarrer Qwen Coder Evolved")
+        .expect("Could not start Qwen Coder Evolved")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 engine::shutdown(app);

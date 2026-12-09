@@ -6,7 +6,7 @@ import {
   type BenchmarkRun,
   type ModelStatus,
 } from "./engine";
-import { DecisionBadge } from "./Inspector";
+import { DecisionBadge, decisionLabels } from "./Inspector";
 import type { Conversation, ToolDecision } from "./types";
 
 const filters: Array<ToolDecision | "all"> = [
@@ -39,17 +39,17 @@ export function Audit({
     <section className="detail-view">
       <div className="detail-inner">
         <span className="eyebrow">
-          <Activity size={14} /> Traçabilité
+          <Activity size={14} /> Traceability
         </span>
-        <h2>Journal d’audit</h2>
+        <h2>Audit log</h2>
         <p>
           {native
-            ? "Décisions des outils de l’agent dans les conversations de cette session."
-            : "Décisions et résultats des appels d’outils simulés, toutes conversations confondues."}
+            ? "Decisions on the agent’s tool calls in this session’s conversations."
+            : "Decisions and results of simulated tool calls, across all conversations."}
         </p>
         <div className="audit-controls">
           <label>
-            Décision
+            Decision
             <select
               value={filter}
               onChange={(event) => {
@@ -61,32 +61,28 @@ export function Audit({
             >
               {filters.map((option) => (
                 <option value={option} key={option}>
-                  {option === "all" ? "Toutes" : option}
+                  {option === "all" ? "All" : decisionLabels[option]}
                 </option>
               ))}
             </select>
           </label>
           <span>
-            {events.length} événement{events.length === 1 ? "" : "s"}
+            {events.length} event{events.length === 1 ? "" : "s"}
           </span>
         </div>
         {events.length === 0 ? (
           <div className="settings-card panel-empty">
-            Aucun événement pour ce filtre.
+            No events for this filter.
           </div>
         ) : (
-          <div
-            className="audit-table"
-            tabIndex={0}
-            aria-label="Résultats d’audit"
-          >
+          <div className="audit-table" tabIndex={0} aria-label="Audit results">
             <table>
               <thead>
                 <tr>
-                  <th>Outil et cible</th>
+                  <th>Tool and target</th>
                   <th>Conversation</th>
-                  <th>Décision</th>
-                  <th>Durée</th>
+                  <th>Decision</th>
+                  <th>Duration</th>
                 </tr>
               </thead>
               <tbody>
@@ -141,48 +137,48 @@ export function Settings({
     <section className="detail-view">
       <div className="detail-inner">
         <span className="eyebrow">
-          <ShieldCheck size={15} /> Application locale
+          <ShieldCheck size={15} /> Local app
         </span>
-        <h2>Paramètres</h2>
+        <h2>Settings</h2>
         <p>
           {native
-            ? "Connexion au moteur local et état du modèle."
-            : "Configuration et scénarios de la démonstration."}
+            ? "Connection to the local engine and model status."
+            : "Demo configuration and scenarios."}
         </p>
         <section className="settings-card">
           <div className="settings-title">
             <Database size={17} />
-            <h3>{native ? "Modèle local" : "Modèle de démonstration"}</h3>
+            <h3>{native ? "Local model" : "Demo model"}</h3>
           </div>
           {native ? (
             <>
               <dl>
                 <div>
-                  <dt>Modèle</dt>
+                  <dt>Model</dt>
                   <dd>{status?.model ?? "—"}</dd>
                 </div>
                 <div>
-                  <dt>Profil du chat simple</dt>
+                  <dt>Simple chat profile</dt>
                   <dd>{status?.profile ?? "—"}</dd>
                 </div>
                 <div>
-                  <dt>Contexte chargé</dt>
+                  <dt>Loaded context</dt>
                   <dd>
                     {status?.context
-                      ? `${status.context.toLocaleString("fr-FR")} jetons`
+                      ? `${status.context.toLocaleString("en-US")} tokens`
                       : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt>Connexion à LM Studio</dt>
+                  <dt>LM Studio connection</dt>
                   <dd>
                     {checking
-                      ? "Vérification…"
+                      ? "Checking…"
                       : status?.loaded
-                        ? "Connecté"
+                        ? "Connected"
                         : status
-                          ? "Modèle disponible, en attente de chargement"
-                          : "Indisponible"}
+                          ? "Model available, waiting to load"
+                          : "Unavailable"}
                   </dd>
                 </div>
               </dl>
@@ -197,37 +193,37 @@ export function Settings({
                 disabled={checking}
                 onClick={onRefresh}
               >
-                Vérifier la connexion
+                Check connection
               </button>
             </>
           ) : (
             <>
               <dl>
                 <div>
-                  <dt>Modèle affiché</dt>
+                  <dt>Displayed model</dt>
                   <dd>{model}</dd>
                 </div>
                 <div>
-                  <dt>Profil de l’exemple</dt>
+                  <dt>Sample profile</dt>
                   <dd>
                     <code>code</code>
                   </dd>
                 </div>
                 <div>
-                  <dt>Connexion à LM Studio</dt>
-                  <dd>Indisponible dans ce lot</dd>
+                  <dt>LM Studio connection</dt>
+                  <dd>Not available in this build</dd>
                 </div>
               </dl>
               <label className="scenario-label">
-                Scénario de démo
+                Demo scenario
                 <select
                   value={unavailable ? "unavailable" : "normal"}
                   onChange={(event) =>
                     onSetUnavailable(event.target.value === "unavailable")
                   }
                 >
-                  <option value="normal">Réponses simulées</option>
-                  <option value="unavailable">Modèle indisponible</option>
+                  <option value="normal">Simulated answers</option>
+                  <option value="unavailable">Model unavailable</option>
                 </select>
               </label>
             </>
@@ -236,24 +232,24 @@ export function Settings({
         <section className="settings-card">
           <div className="settings-title">
             <LockKeyhole size={17} />
-            <h3>Permissions et intégrations</h3>
+            <h3>Permissions and integrations</h3>
           </div>
           <dl>
             <div>
-              <dt>Mode affiché</dt>
-              <dd>Lecture seule</dd>
+              <dt>Displayed mode</dt>
+              <dd>Read-only</dd>
             </div>
             <div>
-              <dt>Diffs, écritures et commandes</dt>
-              <dd>Prévus</dd>
+              <dt>Diffs, writes and commands</dt>
+              <dd>Planned</dd>
             </div>
             <div>
               <dt>
                 {native
-                  ? "Mémoire, RAG et MCP"
-                  : "Benchmarks, mémoire, RAG et MCP"}
+                  ? "Memory, RAG and MCP"
+                  : "Benchmarks, memory, RAG and MCP"}
               </dt>
-              <dd>Prévus</dd>
+              <dd>Planned</dd>
             </div>
           </dl>
         </section>
@@ -272,7 +268,7 @@ export function Benchmarks() {
         if (current) setRuns(rows);
       },
       (error: unknown) => {
-        if (current) setProblem(errorText(error, "Rapports indisponibles."));
+        if (current) setProblem(errorText(error, "Reports unavailable."));
       },
     );
     return () => {
@@ -283,29 +279,29 @@ export function Benchmarks() {
     <section className="detail-view">
       <div className="detail-inner">
         <span className="eyebrow">
-          <Database size={14} /> Évaluations du modèle
+          <Database size={14} /> Model evaluations
         </span>
         <h2>Benchmarks</h2>
-        <p>Résultats des évaluations fournies avec cette version.</p>
+        <p>Results of the evaluations shipped with this version.</p>
         {problem && <p role="alert">{problem}</p>}
-        {!runs && !problem && <p role="status">Chargement des rapports…</p>}
-        {runs?.length === 0 && <p>Aucun rapport de benchmark disponible.</p>}
+        {!runs && !problem && <p role="status">Loading reports…</p>}
+        {runs?.length === 0 && <p>No benchmark reports available.</p>}
         {runs && runs.length > 0 && (
           <div
             className="audit-table"
             tabIndex={0}
-            aria-label="Résultats des benchmarks"
+            aria-label="Benchmark results"
           >
             <table>
               <thead>
                 <tr>
-                  <th>Rapport</th>
-                  <th>Profil</th>
-                  <th>Exécutées</th>
-                  <th>Réussies</th>
-                  <th>Erreurs</th>
-                  <th>Tronquées</th>
-                  <th>Latence moyenne</th>
+                  <th>Report</th>
+                  <th>Profile</th>
+                  <th>Run</th>
+                  <th>Passed</th>
+                  <th>Errors</th>
+                  <th>Truncated</th>
+                  <th>Mean latency</th>
                 </tr>
               </thead>
               <tbody>
@@ -323,7 +319,7 @@ export function Benchmarks() {
                     <td>
                       {run.latency === null
                         ? "—"
-                        : `${run.latency.toLocaleString("fr-FR")} s`}
+                        : `${run.latency.toLocaleString("en-US")} s`}
                     </td>
                   </tr>
                 ))}

@@ -17,14 +17,14 @@ const workspaces: Workspace[] = [
       {
         path: "src/qce/agent.py",
         language: "python",
-        content: "# Exemple de démonstration\nfrom .policy import Limits\n",
+        content: "# Demo sample\nfrom .policy import Limits\n",
       },
       { path: "src/qce/policy.py", language: "python", content: policy },
       {
         path: "src/qce/tools.py",
         language: "python",
         content:
-          '# Exemple de démonstration\nREAD_ONLY_TOOLS = ("list_directory", "read_file", "search_text", "git_inspect")\n',
+          '# Demo sample\nREAD_ONLY_TOOLS = ("list_directory", "read_file", "search_text", "git_inspect")\n',
       },
       {
         path: "tests/test_policy.py",
@@ -41,13 +41,13 @@ const workspaces: Workspace[] = [
         path: "README.md",
         language: "markdown",
         content:
-          "# qce-workspace\n\nDépôt fictif fourni avec la démonstration QCE.\n",
+          "# qce-workspace\n\nSample repository shipped with the QCE demo.\n",
       },
     ],
   },
   {
     id: "sandbox",
-    label: "bac-a-sable",
+    label: "sandbox",
     branch: "main",
     files: [
       {
@@ -59,7 +59,7 @@ const workspaces: Workspace[] = [
       {
         path: "README.md",
         language: "markdown",
-        content: "# Bac à sable\n\nPetit projet TypeScript de démonstration.\n",
+        content: "# Sandbox\n\nSmall TypeScript demo project.\n",
       },
     ],
   },
@@ -70,8 +70,8 @@ const sampleEvents: ToolEvent[] = [
     id: "sample-1",
     tool: "list_directory",
     decision: "autorisé",
-    subject: "Racine du projet",
-    detail: "6 fichiers visibles dans l’exemple",
+    subject: "Project root",
+    detail: "6 files visible in the sample",
     durationMs: 12,
   },
   {
@@ -79,7 +79,7 @@ const sampleEvents: ToolEvent[] = [
     tool: "read_file",
     decision: "autorisé",
     subject: "src/qce/policy.py",
-    detail: "Lecture de l’extrait de démonstration",
+    detail: "Reading the demo excerpt",
     durationMs: 8,
   },
   {
@@ -87,32 +87,32 @@ const sampleEvents: ToolEvent[] = [
     tool: "read_file",
     decision: "refusé",
     subject: ".env",
-    detail: "Fichier sensible",
+    detail: "Sensitive file",
     durationMs: 2,
   },
 ];
 
 const initialAnswer = [
-  "Les limites de l’agent sont regroupées dans **`src/qce/policy.py`**. Elles bornent la quantité de code lue et le nombre d’itérations par demande.",
+  "The agent’s limits live in **`src/qce/policy.py`**. They cap how much code is read and the number of iterations per request.",
   "",
   "```python",
   policy.trimEnd(),
   "```",
   "",
-  "Le workspace est en **lecture seule**. Dans ce scénario, la lecture de `.env` a été refusée car il s’agit d’un fichier sensible.",
+  "The workspace is **read-only**. In this scenario, reading `.env` was denied because it is a sensitive file.",
 ].join("\n");
 
 const conversations: Conversation[] = [
   {
     id: "inspection",
     workspaceId: "qce",
-    title: "Inspection du workspace",
+    title: "Workspace inspection",
     time: "10:42",
     messages: [
       {
         id: "initial-question",
         role: "user",
-        text: "Où sont définies les limites de l’agent dans ce projet ?",
+        text: "Where are the agent’s limits defined in this project?",
       },
       { id: "initial-answer", role: "assistant", text: initialAnswer },
     ],
@@ -121,18 +121,18 @@ const conversations: Conversation[] = [
   {
     id: "architecture",
     workspaceId: "qce",
-    title: "Repères d’architecture",
-    time: "Hier",
+    title: "Architecture landmarks",
+    time: "Yesterday",
     messages: [
       {
         id: "architecture-question",
         role: "user",
-        text: "Quels sont les points d’entrée du projet ?",
+        text: "What are the project’s entry points?",
       },
       {
         id: "architecture-answer",
         role: "assistant",
-        text: "Dans cet exemple, **`src/qce/agent.py`** contient le point d’entrée de l’agent et **`src/qce/tools.py`** décrit les opérations de lecture.",
+        text: "In this sample, **`src/qce/agent.py`** holds the agent’s entry point and **`src/qce/tools.py`** describes the read operations.",
       },
     ],
     events: [],
@@ -156,7 +156,7 @@ export const demo = {
       {
         ...sampleEvents[0],
         id: `${runId}-list`,
-        detail: `${workspace.files.length} fichiers visibles dans l’exemple`,
+        detail: `${workspace.files.length} files visible in the sample`,
       },
       { ...sampleEvents[1], id: `${runId}-read`, subject: path },
     ];
@@ -166,15 +166,15 @@ export const demo = {
     }
     await delay(320, signal);
     return [
-      "**Réponse de démonstration.** Voici un extrait de l’espace de travail fictif sélectionné.",
+      "**Demo answer.** Here is an excerpt from the selected sample workspace.",
       "",
-      `Extrait de \`${path}\``,
+      `Excerpt from \`${path}\``,
       "",
       `\`\`\`${language ?? ""}`,
       content.trimEnd(),
       "```",
       "",
-      "Les événements affichés illustrent le déroulement d’une lecture dans QCE.",
+      "The events shown illustrate how a read works in QCE.",
     ].join("\n");
   },
 };

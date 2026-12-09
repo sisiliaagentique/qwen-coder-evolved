@@ -12,8 +12,8 @@ import { SafeMarkdown } from "./SafeMarkdown";
 import type { AgentMode, Message } from "./types";
 
 const starters = [
-  "Présente-moi ce workspace",
-  "Où sont définies les limites de l’agent ?",
+  "Give me an overview of this workspace",
+  "Where are the agent’s limits defined?",
 ];
 
 interface ChatProps {
@@ -83,7 +83,7 @@ export function Chat({
         ref={list}
         tabIndex={0}
         role="region"
-        aria-label="Historique des messages"
+        aria-label="Message history"
       >
         <div className="chat-content">
           {messages.length === 0 ? (
@@ -91,17 +91,17 @@ export function Chat({
               <span className="empty-icon">
                 <MessageSquare size={24} />
               </span>
-              <h2>Une nouvelle conversation</h2>
+              <h2>A new conversation</h2>
               <p>
                 {native
                   ? projectMode
-                    ? "Interroge l’agent sur les fichiers de ce dossier."
-                    : "Discute avec le modèle local ou ouvre un dossier pour utiliser l’agent."
-                  : "Explore un workspace fictif ou essaie une question de départ."}
+                    ? "Ask the agent about the files in this folder."
+                    : "Chat with the local model, or open a folder to use the agent."
+                  : "Explore a sample workspace or try a starter question."}
               </p>
               <div className="starter-list">
                 {(native && !projectMode
-                  ? ["Explique le principe d’un test unitaire"]
+                  ? ["Explain what a unit test is"]
                   : starters
                 ).map((text) => (
                   <button
@@ -122,8 +122,8 @@ export function Chat({
                 className={`message message-${message.role}`}
                 aria-label={
                   message.role === "user"
-                    ? "Message de toi"
-                    : `Message de ${productName}`
+                    ? "Your message"
+                    : `Message from ${productName}`
                 }
               >
                 {message.role === "assistant" && (
@@ -134,13 +134,13 @@ export function Chat({
                     <>
                       <div className="message-byline">
                         <strong>{productName}</strong>
-                        <span>Agent de code</span>
+                        <span>Coding agent</span>
                       </div>
                       <SafeMarkdown text={message.text} />
                     </>
                   ) : (
                     <>
-                      <span className="user-byline">Toi</span>
+                      <span className="user-byline">You</span>
                       <p>{message.text}</p>
                     </>
                   )}
@@ -151,13 +151,13 @@ export function Chat({
           {partial && (
             <article
               className="message message-assistant"
-              aria-label="Réponse en cours"
+              aria-label="Answer in progress"
             >
               <img className="agent-avatar" src={logo} alt="" />
               <div className="message-body">
                 <div className="message-byline">
                   <strong>{productName}</strong>
-                  <span>Réponse en cours</span>
+                  <span>Answer in progress</span>
                 </div>
                 <p className="stream-text">{partial}</p>
               </div>
@@ -167,8 +167,8 @@ export function Chat({
             <div className="chat-notice" role="status">
               <span className="progress-dot" />{" "}
               {native
-                ? "Réponse locale en cours…"
-                : "Réponse simulée en cours…"}
+                ? "Local answer in progress…"
+                : "Simulated answer in progress…"}
             </div>
           )}
           {error && (
@@ -183,8 +183,8 @@ export function Chat({
         <form className="composer" onSubmit={submit}>
           <textarea
             ref={input}
-            aria-label={`Message à ${productName}`}
-            placeholder={`Écris un message à ${productName}…`}
+            aria-label={`Message to ${productName}`}
+            placeholder={`Write a message to ${productName}…`}
             rows={2}
             value={draft}
             maxLength={12000}
@@ -212,7 +212,7 @@ export function Chat({
                 <span
                   className="mode-switch"
                   role="group"
-                  aria-label="Mode de l’agent"
+                  aria-label="Agent mode"
                 >
                   <button
                     type="button"
@@ -221,22 +221,22 @@ export function Chat({
                     disabled={pending}
                     onClick={() => onModeChange("read")}
                   >
-                    <LockKeyhole size={13} /> Lecture seule
+                    <LockKeyhole size={13} /> Read-only
                   </button>
                   <button
                     type="button"
                     className={agentMode === "edit" ? "mode-active" : ""}
                     aria-pressed={agentMode === "edit"}
                     disabled={pending}
-                    title="Chaque écriture est montrée en diff et appliquée seulement si tu la valides"
+                    title="Every write is shown as a diff and applied only if you approve it"
                     onClick={() => onModeChange("edit")}
                   >
-                    <PencilLine size={13} /> Édition validée
+                    <PencilLine size={13} /> Approved edits
                   </button>
                   {agentMode === "edit" && (
                     <label
                       className="mode-commands"
-                      title="Commandes en bac à sable ; les commandes risquées demandent ta validation"
+                      title="Sandboxed commands; risky commands need your approval"
                     >
                       <input
                         type="checkbox"
@@ -246,14 +246,14 @@ export function Chat({
                           onCommandsChange(event.target.checked)
                         }
                       />
-                      <Terminal size={13} /> Commandes
+                      <Terminal size={13} /> Commands
                     </label>
                   )}
                 </span>
               ) : (
                 <span className="read-only">
                   <LockKeyhole size={13} />{" "}
-                  {native && !projectMode ? "Chat simple" : "Lecture seule"}
+                  {native && !projectMode ? "Simple chat" : "Read-only"}
                 </span>
               )}
             </div>
@@ -262,10 +262,8 @@ export function Chat({
                 className="send-button"
                 type="button"
                 onClick={onCancel}
-                title={native ? "Arrêter la réponse" : "Arrêter la simulation"}
-                aria-label={
-                  native ? "Arrêter la réponse" : "Arrêter la simulation"
-                }
+                title={native ? "Stop the answer" : "Stop the simulation"}
+                aria-label={native ? "Stop the answer" : "Stop the simulation"}
               >
                 <Square size={14} fill="currentColor" />
               </button>
@@ -274,8 +272,8 @@ export function Chat({
                 className="send-button"
                 type="submit"
                 disabled={!canSend}
-                title="Envoyer (Entrée)"
-                aria-label="Envoyer le message"
+                title="Send (Enter)"
+                aria-label="Send message"
               >
                 <ArrowUp size={19} />
               </button>
@@ -285,10 +283,10 @@ export function Chat({
         <p className="composer-note">
           {native
             ? projectMode
-              ? "L’agent traite chaque demande séparément."
-              : "La conversation reste dans cette session."
-            : "Les réponses et les actions sont simulées."}{" "}
-          <span>Maj + Entrée pour un saut de ligne</span>
+              ? "The agent handles each request separately."
+              : "The conversation stays in this session."
+            : "Answers and actions are simulated."}{" "}
+          <span>Shift + Enter for a new line</span>
         </p>
       </div>
     </section>

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{ipc::Channel, path::BaseDirectory, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-const WORKER_ERROR: &str = "Le moteur local a interrompu la requête.";
+const WORKER_ERROR: &str = "The local engine interrupted the request.";
 const MAX_REQUEST: usize = 320_000;
 const MAX_FRAME: u64 = 2_000_000;
 const MAX_COMMENT: usize = 500;
@@ -129,7 +129,7 @@ pub async fn qce_pick_workspace(app: AppHandle) -> Result<Option<WorkspaceInfo>,
         let Some(selection) = app
             .dialog()
             .file()
-            .set_title("Ouvrir un dossier de travail")
+            .set_title("Open a working folder")
             .blocking_pick_folder()
         else {
             return Ok(None);
@@ -139,10 +139,10 @@ pub async fn qce_pick_workspace(app: AppHandle) -> Result<Option<WorkspaceInfo>,
             .ok()
             .and_then(|path| path.canonicalize().ok())
             .filter(|path| path.is_dir())
-            .ok_or("Ce dossier n’est pas accessible.")?;
+            .ok_or("This folder is not accessible.")?;
         let metadata = root
             .metadata()
-            .map_err(|_| "Ce dossier n’est pas accessible.")?;
+            .map_err(|_| "This folder is not accessible.")?;
         let engine = app.state::<Engine>();
         let mut workspaces = engine.workspaces.lock().map_err(|_| WORKER_ERROR)?;
         if let Some(item) = workspaces.values().find(|item| {
@@ -181,7 +181,7 @@ pub async fn qce_request(
     workspace_id: Option<String>,
 ) -> Result<Value, String> {
     if operation.is_generation() {
-        return Err("Session de génération invalide.".into());
+        return Err("Invalid generation session.".into());
     }
     request(app, operation, workspace_id, None, None).await
 }
@@ -195,7 +195,7 @@ pub async fn qce_generate(
     events: Channel<Value>,
 ) -> Result<Value, String> {
     if !operation.is_generation() {
-        return Err("Session de génération invalide.".into());
+        return Err("Invalid generation session.".into());
     }
     request(app, operation, workspace_id, Some(run_id), Some(events)).await
 }
@@ -215,7 +215,7 @@ async fn request(
             || id.is_empty()
             || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         {
-            return Err("Identifiant de génération invalide.".into());
+            return Err("Invalid generation ID.".into());
         }
         request["run_id"] = json!(id);
     }
@@ -223,24 +223,24 @@ async fn request(
         let workspaces = engine.workspaces.lock().map_err(|_| WORKER_ERROR)?;
         let workspace = workspace_id
             .and_then(|id| workspaces.get(&id))
-            .ok_or("Ouvre un dossier depuis le sélecteur macOS.")?;
+            .ok_or("Open a folder from the macOS picker.")?;
         request["root"] = json!(workspace
             .root
             .to_str()
-            .ok_or("Chemin du dossier illisible.")?);
+            .ok_or("Unreadable folder path.")?);
         request["device"] = json!(workspace.device);
         request["inode"] = json!(workspace.inode);
     }
     let input = serde_json::to_vec(&request).map_err(|_| WORKER_ERROR)?;
     if input.len() > MAX_REQUEST {
-        return Err("La conversation est trop volumineuse pour cette requête.".into());
+        return Err("The conversation is too large for this request.".into());
     }
     let worker = if tauri::is_dev() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../bridge/worker.py")
     } else {
         app.path()
             .resolve("engine/worker.py", BaseDirectory::Resource)
-            .map_err(|_| "Le moteur Python est absent du bundle.")?
+            .map_err(|_| "The Python engine is missing from the bundle.")?
     };
     let active = Arc::clone(&engine.active);
     let inputs = operation
@@ -268,14 +268,14 @@ fn execute(
     ]
     .into_iter()
     .find(|path| Path::new(path).is_file())
-    .ok_or("Python 3.11 ou plus récent est nécessaire pour le moteur local.")?;
+    .ok_or("Python 3.11 or newer is required for the local engine.")?;
     if !worker.is_file() {
-        return Err("Le moteur Python est absent du bundle.".into());
+        return Err("The Python engine is missing from the bundle.".into());
     }
     let mut slot = if run_id.is_some() {
         let slot = active.lock().map_err(|_| WORKER_ERROR)?;
         if slot.is_some() {
-            return Err("Une réponse locale est déjà en cours.".into());
+            return Err("A local answer is already in progress.".into());
         }
         Some(slot)
     } else {
@@ -291,9 +291,9 @@ fn execute(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| "Impossible de démarrer Python.")?;
-    let stdin = child.stdin.take().expect("stdin réservé");
-    let stdout = child.stdout.take().expect("stdout réservé");
+        .map_err(|_| "Could not start Python.")?;
+    let stdin = child.stdin.take().expect("stdin reserved");
+    let stdout = child.stdout.take().expect("stdout reserved");
     let child = Arc::new(Mutex::new(child));
     if let (Some(slot), Some(id)) = (&mut slot, &run_id) {
         **slot = Some((id.clone(), Arc::clone(&child)));
@@ -368,7 +368,7 @@ fn exchange(stdout: impl Read, events: Option<&Channel<Value>>) -> Result<Value,
         }
         let mut frame: Value = serde_json::from_slice(&line).map_err(|_| WORKER_ERROR)?;
         if frame["v"] != 1 {
-            return Err("Version du moteur local incompatible.".into());
+            return Err("Incompatible local engine version.".into());
         }
         match frame["kind"].as_str() {
             Some("result") => return Ok(frame["data"].take()),
@@ -406,12 +406,12 @@ pub fn qce_decide(
     comment: String,
 ) -> Result<(), String> {
     if comment.chars().count() > MAX_COMMENT {
-        return Err("Commentaire trop long (500 caractères au maximum).".into());
+        return Err("Comment too long (500 characters maximum).".into());
     }
     let mut inputs = engine.inputs.lock().map_err(|_| WORKER_ERROR)?;
     let stdin = inputs
         .get_mut(&run_id)
-        .ok_or("Aucune validation en attente pour cette génération.")?;
+        .ok_or("No pending approval for this generation.")?;
     let mut line = serde_json::to_vec(
         &json!({ "v": 1, "kind": "decision", "id": id, "approve": approve, "comment": comment }),
     )

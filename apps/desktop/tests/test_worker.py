@@ -137,8 +137,8 @@ class WorkerTest(unittest.TestCase):
             self.assertEqual(invoke("status", url=first.url)[-1]["kind"], "error")
             self.assertEqual(second.calls, [])
             formerly_running = second.url
-        self.assertIn("injoignable", invoke("status", url=formerly_running)[-1]["message"])
-        self.assertIn("locale", invoke("status", url="http://192.0.2.1")[-1]["message"])
+        self.assertIn("unreachable", invoke("status", url=formerly_running)[-1]["message"])
+        self.assertIn("local", invoke("status", url="http://192.0.2.1")[-1]["message"])
 
 
 if __name__ == "__main__":

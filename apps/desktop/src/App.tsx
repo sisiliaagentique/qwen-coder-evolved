@@ -40,12 +40,12 @@ type Page = "chat" | "audit" | "settings" | "reports";
 
 const CHAT_WORKSPACE: Workspace = {
   id: "chat",
-  label: "Chat simple",
+  label: "Simple chat",
   branch: "",
   files: [],
 };
 
-const timestamp = new Intl.DateTimeFormat("fr-FR", {
+const timestamp = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -69,7 +69,7 @@ function freshConversation(workspaceId: string): Conversation {
   return {
     id: crypto.randomUUID(),
     workspaceId,
-    title: "Nouvelle conversation",
+    title: "New conversation",
     time: timestamp.format(new Date()),
     messages: [],
     events: [],
@@ -193,7 +193,7 @@ export default function App() {
       setStatus(await engine.status());
     } catch (problem) {
       setStatus(undefined);
-      setStatusError(errorText(problem, "LM Studio est indisponible."));
+      setStatusError(errorText(problem, "LM Studio is unavailable."));
     } finally {
       setChecking(false);
     }
@@ -217,7 +217,7 @@ export default function App() {
       );
       changeWorkspace(picked.id);
     } catch (problem) {
-      setWorkspaceError(errorText(problem, "Impossible d’ouvrir le dossier."));
+      setWorkspaceError(errorText(problem, "Could not open the folder."));
     } finally {
       pickingWorkspace.current = false;
     }
@@ -252,7 +252,7 @@ export default function App() {
     setPartial("");
     if (unavailable) {
       setError(
-        "Modèle indisponible dans ce scénario. Tu peux changer le scénario dans Paramètres.",
+        "Model unavailable in this scenario. You can change the scenario in Settings.",
       );
       return;
     }
@@ -285,20 +285,20 @@ export default function App() {
         reply = result.answer;
         if (result.mode === "edit" && result.changes?.length) {
           reply +=
-            `\n\n_${result.changes.length} changement(s) appliqué(s) après ta validation : ` +
+            `\n\n_${result.changes.length} change(s) applied after your approval: ` +
             result.changes.map((change) => `\`${change.path}\``).join(", ") +
-            `. Annulables (session \`${result.session}\`)._`;
+            `. Can be undone (session \`${result.session}\`)._`;
         }
         if (projectMode && result.stop && result.stop !== "réponse") {
           reply +=
-            "\n\n_L’agent a atteint sa limite d’exécution ou rencontré des erreurs répétées._";
+            "\n\n_The agent reached its run limit or hit repeated errors._";
         }
         if (!status && !controller.signal.aborted) void refreshStatus();
       } else {
         reply = await demo.run(workspace, controller.signal, onEvent);
       }
       if (controller.signal.aborted) return;
-      if (!reply.trim()) throw "Le modèle a renvoyé une réponse vide.";
+      if (!reply.trim()) throw "The model returned an empty answer.";
       const answer = {
         id: crypto.randomUUID(),
         role: "assistant" as const,
@@ -311,8 +311,8 @@ export default function App() {
           errorText(
             problem,
             isNative
-              ? "La requête locale a échoué. Tu peux réessayer."
-              : "La simulation a échoué. Tu peux envoyer un nouveau message.",
+              ? "The local request failed. You can try again."
+              : "The simulation failed. You can send a new message.",
           ),
         );
         if (isNative) void refreshStatus();
@@ -335,7 +335,7 @@ export default function App() {
         <aside
           className="sidebar"
           id="navigation"
-          aria-label="Navigation principale"
+          aria-label="Main navigation"
           ref={sidebar}
           inert={contextOverlay}
         >
@@ -346,8 +346,8 @@ export default function App() {
               className="icon-button mobile-close"
               type="button"
               onClick={() => setSidebarPreference(false)}
-              aria-label="Fermer la navigation"
-              title="Fermer la navigation"
+              aria-label="Close navigation"
+              title="Close navigation"
             >
               <X size={17} />
             </button>
@@ -359,12 +359,12 @@ export default function App() {
               onClick={() => createConversation(workspace.id)}
             >
               <Plus size={17} />
-              <span>Nouvelle conversation</span>
+              <span>New conversation</span>
               <kbd aria-hidden="true">⌘ K</kbd>
             </button>
-            <nav aria-label="Espaces de travail" className="sidebar-group">
+            <nav aria-label="Workspaces" className="sidebar-group">
               <h2>
-                Espaces de travail <ChevronDown size={13} />
+                Workspaces <ChevronDown size={13} />
               </h2>
               {workspaces.map((item) => (
                 <button
@@ -390,7 +390,7 @@ export default function App() {
                   }}
                 >
                   <Plus size={16} />
-                  <span>Ouvrir un dossier…</span>
+                  <span>Open a folder…</span>
                 </button>
               )}
               {workspaceError && (
@@ -430,7 +430,7 @@ export default function App() {
                 aria-current={page === "audit" ? "page" : undefined}
               >
                 <Activity size={16} />
-                <span>Journal d’audit</span>
+                <span>Audit log</span>
               </button>
               {isNative && (
                 <button
@@ -450,7 +450,7 @@ export default function App() {
                 aria-current={page === "settings" ? "page" : undefined}
               >
                 <Settings2 size={16} />
-                <span>Paramètres</span>
+                <span>Settings</span>
               </button>
             </nav>
             <div className="local-status">
@@ -458,10 +458,8 @@ export default function App() {
                 <ShieldCheck size={16} />
               </span>
               <div>
-                <strong>Mode local</strong>
-                <small>
-                  {isNative ? "Lecture seule" : "Données de démonstration"}
-                </small>
+                <strong>Local mode</strong>
+                <small>{isNative ? "Read-only" : "Demo data"}</small>
               </div>
             </div>
           </div>
@@ -472,7 +470,7 @@ export default function App() {
           type="button"
           className="overlay sidebar-overlay"
           tabIndex={-1}
-          aria-label="Masquer la navigation"
+          aria-label="Hide navigation"
           onClick={() => setSidebarPreference(false)}
         />
       )}
@@ -481,8 +479,8 @@ export default function App() {
         <button
           type="button"
           className="icon-button sidebar-toggle"
-          aria-label="Afficher ou masquer la navigation"
-          title="Afficher ou masquer la navigation"
+          aria-label="Show or hide navigation"
+          title="Show or hide navigation"
           aria-expanded={sidebarOpen}
           onClick={() => setSidebarPreference(!sidebarOpen)}
         >
@@ -499,7 +497,7 @@ export default function App() {
                 ? "Audit"
                 : page === "reports"
                   ? "Benchmarks"
-                  : "Paramètres"}
+                  : "Settings"}
           </strong>
         </div>
         <div className="topbar-actions">
@@ -510,7 +508,7 @@ export default function App() {
               </>
             ) : (
               <>
-                <FlaskConical size={14} /> Mode démo
+                <FlaskConical size={14} /> Demo mode
               </>
             )}
           </span>
@@ -518,8 +516,8 @@ export default function App() {
             <button
               type="button"
               className={`icon-button context-toggle ${contextOpen ? "toggle-active" : ""}`}
-              aria-label="Afficher ou masquer le contexte"
-              title="Afficher ou masquer le contexte"
+              aria-label="Show or hide context"
+              title="Show or hide context"
               aria-expanded={contextOpen}
               onClick={() => setContextPreference(!contextOpen)}
             >
@@ -534,7 +532,7 @@ export default function App() {
             <header className="workspace-header">
               <div className="workspace-title">
                 <span className="eyebrow">
-                  <span className="eyebrow-mark" /> Espace agent
+                  <span className="eyebrow-mark" /> Agent workspace
                 </span>
                 <h1>{active.title}</h1>
                 <div className="workspace-meta">
@@ -544,9 +542,9 @@ export default function App() {
                       <span>
                         {projectMode
                           ? agentMode === "edit"
-                            ? "Agent · édition validée"
-                            : "Agent · lecture seule"
-                          : "Chat simple"}
+                            ? "Agent · approved edits"
+                            : "Agent · read-only"
+                          : "Simple chat"}
                       </span>
                     </>
                   ) : (
@@ -554,7 +552,7 @@ export default function App() {
                       <GitBranch size={14} />
                       <span>{workspace.branch}</span>
                       <span className="meta-separator" />
-                      <span>Projet fictif</span>
+                      <span>Sample project</span>
                     </>
                   )}
                 </div>
@@ -567,15 +565,15 @@ export default function App() {
                 />
                 {isNative
                   ? checking
-                    ? "Vérification…"
+                    ? "Checking…"
                     : status?.loaded
-                      ? "LM Studio connecté"
+                      ? "LM Studio connected"
                       : status
-                        ? "Modèle disponible"
-                        : "LM Studio indisponible"
+                        ? "Model available"
+                        : "LM Studio unavailable"
                   : unavailable
-                    ? "Modèle indisponible · démo"
-                    : "Modèle simulé"}
+                    ? "Model unavailable · demo"
+                    : "Simulated model"}
               </span>
             </header>
             {approval && (
@@ -586,9 +584,7 @@ export default function App() {
                   const { decide } = approval;
                   setApproval(null);
                   void decide(approve, comment).catch(() =>
-                    setError(
-                      "La décision n’a pas pu être transmise au moteur.",
-                    ),
+                    setError("The decision could not be sent to the engine."),
                   );
                 }}
               />
@@ -640,7 +636,7 @@ export default function App() {
               type="button"
               className="overlay context-overlay"
               tabIndex={-1}
-              aria-label="Masquer le contexte"
+              aria-label="Hide context"
               onClick={() => setContextPreference(false)}
             />
           )}

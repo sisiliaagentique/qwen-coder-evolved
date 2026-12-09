@@ -40,7 +40,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
       },
       (error: unknown) => {
         if (!current) return;
-        setMessage(errorText(error, "Lecture indisponible."));
+        setMessage(errorText(error, "Reading unavailable."));
         setBusy(false);
       },
     );
@@ -57,7 +57,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
         if (current) setPreview({ path: fileRequest.path, ...value });
       },
       (error: unknown) => {
-        if (current) setFileError(errorText(error, "Aperçu indisponible."));
+        if (current) setFileError(errorText(error, "Preview unavailable."));
       },
     );
     return () => {
@@ -89,7 +89,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
     try {
       setResult(await engine.search(id, query));
     } catch (error) {
-      setMessage(errorText(error, "Recherche indisponible."));
+      setMessage(errorText(error, "Search unavailable."));
     } finally {
       setBusy(false);
     }
@@ -105,7 +105,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label="Dossier parent"
+                  aria-label="Parent folder"
                   onClick={() =>
                     openFolder(folder.split("/").slice(0, -1).join("/") || ".")
                   }
@@ -113,7 +113,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
                   <ArrowUp size={15} />
                 </button>
               )}
-              <h3 title={folder}>{folder === "." ? "Arborescence" : folder}</h3>
+              <h3 title={folder}>{folder === "." ? "File tree" : folder}</h3>
               {listing && (
                 <span className="caption-note">
                   {listing.entries.length}
@@ -122,7 +122,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
               )}
             </div>
             {listing?.entries.length === 0 && (
-              <p className="panel-empty">Dossier vide.</p>
+              <p className="panel-empty">Empty folder.</p>
             )}
             <ul className="file-tree">
               {listing?.entries.map((entry) => (
@@ -149,7 +149,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
             </ul>
             {listing?.truncated && (
               <p className="panel-empty">
-                La liste est limitée aux premières entrées trouvées.
+                The list is limited to the first entries found.
               </p>
             )}
           </>
@@ -166,8 +166,8 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
               <Search size={15} />
               <input
                 type="search"
-                aria-label="Rechercher dans le dossier"
-                placeholder="Texte à rechercher…"
+                aria-label="Search the folder"
+                placeholder="Text to search for…"
                 maxLength={200}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -178,13 +178,13 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
               type="submit"
               disabled={!query.trim() || busy}
             >
-              Rechercher
+              Search
             </button>
           </form>
         )}
         {busy && (
           <p className="panel-empty" role="status">
-            Chargement…
+            Loading…
           </p>
         )}
         {message && (
@@ -199,15 +199,15 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
         )}
       </div>
       {fileRequest && (
-        <section className="file-preview" aria-label="Aperçu du fichier">
+        <section className="file-preview" aria-label="File preview">
           <div>
             <LockKeyhole size={13} />
             <span title={fileRequest.path}>{fileRequest.path}</span>
             <button
               className="icon-button"
               type="button"
-              title="Fermer l’aperçu"
-              aria-label="Fermer l’aperçu"
+              title="Close preview"
+              aria-label="Close preview"
               onClick={() => {
                 setFileRequest(undefined);
                 setPreview(undefined);
@@ -224,7 +224,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
               className="file-preview-note"
               role={fileError ? "alert" : "status"}
             >
-              {fileError || "Chargement…"}
+              {fileError || "Loading…"}
             </p>
           )}
           {preview?.nextLine && (
@@ -233,7 +233,7 @@ export function LiveFiles({ id, tab }: { id: string; tab: Tab }) {
               className="secondary-button file-next"
               onClick={() => openFile(preview.path, preview.nextLine ?? 1)}
             >
-              Lignes suivantes
+              Next lines
             </button>
           )}
         </section>
