@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/logo.png" alt="Logo Qwen Coder Evolved" width="160"></p>
+<p align="center"><img src="apps/desktop/src/assets/logo.png" alt="Logo Qwen Coder Evolved" width="160"></p>
 
 # Qwen Coder Evolved
 
@@ -14,7 +14,27 @@ expérimental des assistants de code généralistes, sans langage ni framework p
 > L'intégrité est vérifiée par hash SHA-256 (`config/model.lock.json`).
 
 ## État
-Étape 7 — mémoire persistante par projet (terminée, en attente de validation). Voir [`PROGRESS.md`](PROGRESS.md).
+Le moteur comprend le chat local, les outils de fichiers, les commandes contrôlées et la mémoire persistante par projet (étapes 1 à 7). L’application desktop macOS propose le chat, l’exploration du projet et l’édition avec validation humaine. Le bilan des étapes figure dans [`PROGRESS.md`](PROGRESS.md).
+
+## Application desktop macOS
+
+L’interface **Qwen Coder Evolved** est construite avec Tauri 2, React et TypeScript.
+Elle utilise le moteur Python et le serveur local de LM Studio. Elle propose un chat,
+un explorateur de fichiers, une recherche, l’état Git, un journal d’activité et les rapports
+de benchmark. En mode édition, chaque écriture présente un diff à approuver. Les commandes
+sont disponibles avec les contrôles du moteur et les validations requises.
+
+Avec Node.js, npm, Rust, les outils en ligne de commande de Xcode et Python 3.11 ou plus récent installés,
+lance l’application depuis la racine du dépôt.
+
+```sh
+cd apps/desktop
+npm ci
+npm run tauri dev
+```
+
+Les instructions de compilation et de vérification figurent dans le [guide desktop](apps/desktop/README.md).
+Les conversations et les événements de l’interface restent en mémoire pendant la session.
 
 ## Modèle
 | Champ | Valeur |
