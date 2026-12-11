@@ -580,7 +580,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
     out = run_benchmark(c, selected, version=args.version, temperature=args.temperature, seed=args.seed,
                         repeats=args.repeats, label=args.label, system_prompt=args.system,
                         profile=get_profile(args.profile) if args.profile else None)
-    print(f"\nRapports : {out / 'report.md'}\n           {out / 'results.json'}")
+    print(f"\nReports: {out / 'report.md'}\n         {out / 'results.json'}")
     return 0
 
 
