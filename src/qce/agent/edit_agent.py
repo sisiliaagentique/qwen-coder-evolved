@@ -233,7 +233,12 @@ class EditAgent(ReadOnlyAgent):
                     **proposal_meta(proposal))
         if not approved:
             reason = "denied by the user" + (f": {comment}" if comment else "")
-            out = "DENIED by the user, nothing was written." + (f" User comment: {comment}" if comment else "")
+            # A comment is a correction of THIS proposal, not a new task: a 7B model otherwise tends to switch
+            # strategy (other lines, other content) instead of adjusting what it proposed.
+            out = ("DENIED by the user, nothing was written." if not comment else
+                   f"NOT applied: the user wants this proposal adjusted. User comment: {comment}\n"
+                   f"Propose this change again ({tool.name} on {proposal.rel}), adjusted to the comment: keep "
+                   "everything the comment does not ask to change (file, position, content).")
             return ToolEvent(step, tool.name, shown, "denied", reason), out
         try:
             changes = self.writer.apply(proposal)

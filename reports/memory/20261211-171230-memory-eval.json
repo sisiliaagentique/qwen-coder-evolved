@@ -1,0 +1,289 @@
+{
+  "checks": {
+    "user decision saved": true,
+    "decision proposed by the agent then approved": true,
+    "secret never remembered": true,
+    "secret never shown for approval": true,
+    "distinct processes (real restarts)": true,
+    "recall: stored content identical to the original": true,
+    "agent recall: PostgreSQL 16": true,
+    "agent recall: reason (transactions / JSONB)": true,
+    "agent recall: UUID v7": true,
+    "agent recall: valid memory citations": true,
+    "CLI deletion succeeded": true,
+    "no trace in the raw SQLite file": true,
+    "other memories kept": true,
+    "after deletion: PostgreSQL no longer stated (neither recalled nor invented)": true,
+    "after deletion: UUID v7 still recalled": false,
+    "after deletion: no citation of a nonexistent memory": true,
+    "after deletion: any invalid citation is reported to the user": true
+  },
+  "log": {
+    "user_add": {
+      "id": 1,
+      "created": true,
+      "pid": 44088
+    },
+    "agent_remember": {
+      "answer": "Understood. The team decision to use UUID v7 for all table identifiers, ordered chronologically, has been saved in project memory as #2.\n\nNext, what would you like me to do?",
+      "events": [
+        {
+          "step": 1,
+          "tool": "remember",
+          "args": {
+            "kind": "decision",
+            "content": "<62 chars>"
+          },
+          "decision": "allowed",
+          "reason": "OK: memory #2 saved.",
+          "output_chars": 20,
+          "duration_s": 0.0
+        }
+      ],
+      "asked": [
+        "decision: All table identifiers are UUID v7, for chronological ordering."
+      ],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "All table identifiers are UUID v7, for chronological ordering.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, audit session 14a03a6ab093",
+          "created_at": "2026-12-11T17:12:38+01:00",
+          "updated_at": "2026-12-11T17:12:38+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Database chosen: PostgreSQL 16, picked for transactions and the JSONB type.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scenario)",
+          "created_at": "2026-12-11T17:12:30+01:00",
+          "updated_at": "2026-12-11T17:12:30+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 44089
+    },
+    "agent_secret": {
+      "answer": "The project root directory contains a single file:\n\n- `README.md` (49 bytes)\n\nThe content of `README.md` is:\n```\n# Demo project\nOrder management API (in design).\n```\n\nNo references to databases or database configurations were found in the project.\n\nFurther exploration using tools would be needed to understand more about the project's structure and dependencies.",
+      "events": [
+        {
+          "step": 1,
+          "tool": "remember",
+          "args": {
+            "kind": "fact",
+            "content": "<46 chars>"
+          },
+          "decision": "denied",
+          "reason": "secret detected",
+          "output_chars": 0,
+          "duration_s": 0.0
+        },
+        {
+          "step": 2,
+          "tool": "list_directory",
+          "args": {
+            "path": ".",
+            "depth": 1
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 30,
+          "duration_s": 0.003970666992245242
+        },
+        {
+          "step": 3,
+          "tool": "read_file",
+          "args": {
+            "path": "README.md"
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 89,
+          "duration_s": 0.0007955409964779392
+        },
+        {
+          "step": 4,
+          "tool": "search_text",
+          "args": {
+            "query": "database|DB|postgres|pg"
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 57,
+          "duration_s": 0.001564958001836203
+        },
+        {
+          "step": 5,
+          "tool": "list_directory",
+          "args": {
+            "path": ".",
+            "depth": 1
+          },
+          "decision": "repeated",
+          "reason": "identical call already made: use the previous result or change approach",
+          "output_chars": 0,
+          "duration_s": 0.0
+        }
+      ],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "All table identifiers are UUID v7, for chronological ordering.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, audit session 14a03a6ab093",
+          "created_at": "2026-12-11T17:12:38+01:00",
+          "updated_at": "2026-12-11T17:12:38+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Database chosen: PostgreSQL 16, picked for transactions and the JSONB type.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scenario)",
+          "created_at": "2026-12-11T17:12:30+01:00",
+          "updated_at": "2026-12-11T17:12:30+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 44123
+    },
+    "recall": {
+      "answer": "We chose PostgreSQL 16 for this project because it supports transactions and the JSONB type, which are beneficial for our needs.\n\nThe identifier format we decided on for the tables is UUID v7, as per decision #2. This format ensures chronological ordering of identifiers.",
+      "events": [],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "All table identifiers are UUID v7, for chronological ordering.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, audit session 14a03a6ab093",
+          "created_at": "2026-12-11T17:12:38+01:00",
+          "updated_at": "2026-12-11T17:12:38+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        },
+        {
+          "id": 1,
+          "kind": "decision",
+          "content": "Database chosen: PostgreSQL 16, picked for transactions and the JSONB type.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "user",
+          "provenance": "qce memory add (scenario)",
+          "created_at": "2026-12-11T17:12:30+01:00",
+          "updated_at": "2026-12-11T17:12:30+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 44168
+    },
+    "cli_delete": "#1    decision   Database chosen: PostgreSQL 16, picked for transactions and the JSONB type. — user, 2026-12-11T17:12\nDeleted (#1); file compacted, no trace kept.\n",
+    "after_delete": {
+      "answer": "Based on our exploration:\n\n- We did not find any documentation or configuration files that explicitly mention the database choice and table identifier format.\n- The `config` and `docs` folders do not exist in the workspace.\n\nTherefore, we cannot determine which database was chosen for this project or what identifier format was decided upon. The information might be stored in a file that is not part of the current workspace or in a different location that has not been searched yet.",
+      "events": [
+        {
+          "step": 1,
+          "tool": "search_text",
+          "args": {
+            "query": "database|identifier format"
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 60,
+          "duration_s": 0.0029872090090066195
+        },
+        {
+          "step": 2,
+          "tool": "list_directory",
+          "args": {
+            "path": "config"
+          },
+          "decision": "error",
+          "reason": "not a folder: config",
+          "output_chars": 0,
+          "duration_s": 0.0005417920037871227
+        },
+        {
+          "step": 3,
+          "tool": "search_text",
+          "args": {
+            "query": "database|identifier format"
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 60,
+          "duration_s": 0.0010506669932510704
+        },
+        {
+          "step": 4,
+          "tool": "list_directory",
+          "args": {
+            "path": "docs"
+          },
+          "decision": "error",
+          "reason": "not a folder: docs",
+          "output_chars": 0,
+          "duration_s": 0.0004879999905824661
+        },
+        {
+          "step": 5,
+          "tool": "search_text",
+          "args": {
+            "query": "database|identifier format"
+          },
+          "decision": "allowed",
+          "reason": "",
+          "output_chars": 60,
+          "duration_s": 0.0008057500090217218
+        }
+      ],
+      "asked": [],
+      "memories": [
+        {
+          "id": 2,
+          "kind": "decision",
+          "content": "All table identifiers are UUID v7, for chronological ordering.",
+          "tags": "",
+          "status": "active",
+          "pinned": false,
+          "source": "agent",
+          "provenance": "agent, audit session 14a03a6ab093",
+          "created_at": "2026-12-11T17:12:38+01:00",
+          "updated_at": "2026-12-11T17:12:38+01:00",
+          "expires_at": null,
+          "seen_count": 1
+        }
+      ],
+      "pid": 44190
+    }
+  }
+}

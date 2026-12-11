@@ -93,6 +93,101 @@ def occurrences(text: str, needle: str, limit: int = 4) -> str:
     return "; ".join(out)
 
 
+# Line-number edits (replace_lines / insert_lines) are where a range off by one line duplicates or
+# drops a closing "}" or "</div>". The structure balance check rejects those before the human sees them.
+_PROSE_EXT = {".md", ".markdown", ".txt", ".rst", ".csv", ".tsv", ".log", ""}
+_TAG_EXT = {".html", ".htm", ".xml", ".vue", ".svelte", ".svg"}
+_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
+              "param", "keygen", "command"}
+_STRING_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\]|\\.)*`')
+_TAG_RE = re.compile(r"<(/?)([a-zA-Z][\w:-]*)\b[^<>]*?(/?)>")
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def structure_balance(rel: str, text: str) -> dict[str, int]:
+    """Net count of ( [ { (and of HTML/XML tags for markup files); strings are ignored. {} for prose files."""
+    ext = os.path.splitext(rel)[1].lower()
+    if ext in _PROSE_EXT:
+        return {}
+    code = _STRING_RE.sub('""', _COMMENT_RE.sub("", text) if ext in _TAG_EXT else text)
+    bal = {"()": code.count("(") - code.count(")"), "[]": code.count("[") - code.count("]"),
+           "{}": code.count("{") - code.count("}")}
+    if ext in _TAG_EXT:
+        for close, name, selfclose in _TAG_RE.findall(_COMMENT_RE.sub("", text)):
+            name = name.lower()
+            if selfclose or name in _VOID_TAGS:
+                continue
+            bal[f"<{name}>"] = bal.get(f"<{name}>", 0) + (-1 if close else 1)
+    return {k: v for k, v in bal.items() if v}
+
+
+def check_structure(rel: str, before: str, after: str, lines: list[str], start: int, end: int) -> None:
+    """Rejects a line-number edit that changes the bracket / tag balance, showing the lines around the range."""
+    b, a = structure_balance(rel, before), structure_balance(rel, after)
+    if a == b:
+        return
+    keys = sorted(set(a) | set(b))
+    delta = ", ".join(f"{k} {a.get(k, 0) - b.get(k, 0):+d}" for k in keys if a.get(k, 0) != b.get(k, 0))
+    lo, hi = max(1, start - 2), min(len(lines), end + 2)
+    shown = "\n".join(f"{i:>5}| {lines[i - 1].rstrip()}" + ("   <- in the range" if start <= i <= end else "")
+                      for i in range(lo, hi + 1))
+    raise ToolError(f"rejected: this edit changes the balance of brackets/tags in {rel} ({delta}). The line range is "
+                    f"probably off by one: the new text duplicates or drops a line at the edge of the range.\n"
+                    f"Current lines {lo}-{hi}:\n{shown}\nFix start_line/end_line (or the text) so the edit stays "
+                    "balanced. To change the structure on purpose, use edit_file with the exact old text.")
+
+
+REALIGN_WINDOW = 3
+SIMILAR_LINE = 0.75
+
+
+def _similar(a: str, b: str) -> bool:
+    a, b = a.strip(), b.strip()
+    return a == b or difflib.SequenceMatcher(None, a, b).ratio() >= SIMILAR_LINE
+
+
+def _covered_in_order(removed: list[str], new_lines: list[str]) -> bool:
+    """Every removed line has a similar line in the new text, in the same order (each new line used once)."""
+    j = 0
+    for r in removed:
+        while j < len(new_lines) and not _similar(r, new_lines[j]):
+            j += 1
+        if j == len(new_lines):
+            return False
+        j += 1
+    return True
+
+
+def realign_range(rel: str, lines: list[str], start: int, end: int, block: str) -> tuple[int, int] | None:
+    """Nearby range (±REALIGN_WINDOW) where `block` keeps the bracket/tag balance, or None.
+
+    Only used when the requested range breaks the balance (a range off by one or more lines) and `block` is
+    balanced on its own. A candidate must not delete any non-blank line without a similar line in `block`,
+    in the same order (no content is lost silently). The best one rewrites the most existing lines, then is
+    the closest to the request; a tie → None.
+    """
+    before = "".join(lines)
+    target = structure_balance(rel, before)
+    new_lines = [ln for ln in block.splitlines() if ln.strip()]
+    n, scored = len(lines), []
+    for s in range(max(1, start - REALIGN_WINDOW), min(n, start + REALIGN_WINDOW) + 1):
+        for e in range(max(s, end - REALIGN_WINDOW), min(n, end + REALIGN_WINDOW) + 1):
+            if (s, e) == (start, end):
+                continue
+            removed = [ln for ln in lines[s - 1:e] if ln.strip()]
+            if not _covered_in_order(removed, new_lines):
+                continue
+            if structure_balance(rel, "".join(lines[:s - 1]) + block + "".join(lines[e:])) != target:
+                continue
+            scored.append((len(removed), -(abs(s - start) + abs(e - end)), s, e))
+    if not scored:
+        return None
+    scored.sort(reverse=True)
+    if len(scored) > 1 and scored[0][:2] == scored[1][:2]:
+        return None
+    return scored[0][2], scored[0][3]
+
+
 def _indent(line: str) -> str:
     return line[: len(line) - len(line.lstrip(" \t"))]
 
@@ -251,7 +346,9 @@ class WriteTools:
         block = text if text.endswith("\n") else text + "\n"
         if after_line and not lines[after_line - 1].endswith("\n"):
             block = "\n" + block
-        data = ("".join(lines[:after_line]) + block + "".join(lines[after_line:])).encode("utf-8")
+        new_text = "".join(lines[:after_line]) + block + "".join(lines[after_line:])
+        check_structure(rel, "".join(lines), new_text, lines, after_line, after_line + 1)
+        data = new_text.encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
             raise ToolError(f"resulting file too large ({len(data)} bytes)")
         n = block.strip("\n").count("\n") + 1
@@ -268,13 +365,30 @@ class WriteTools:
         if not 1 <= start_line <= end_line <= len(lines):
             raise ToolError(f"invalid lines: need 1 ≤ start_line ≤ end_line ≤ {len(lines)}")
         block = "" if not text else (text if text.endswith("\n") else text + "\n")
-        data = ("".join(lines[: start_line - 1]) + block + "".join(lines[end_line:])).encode("utf-8")
+        new_text = "".join(lines[: start_line - 1]) + block + "".join(lines[end_line:])
+        data = new_text.encode("utf-8")
         if data == before:
             raise ToolError("no change: the given text is identical to the replaced lines")
+        notes: list[str] = []
+        if structure_balance(rel, new_text) != structure_balance(rel, "".join(lines)):
+            # Realign only a self-contained block: an unbalanced text would be "compensated" by deleting
+            # an existing opener or closer elsewhere.
+            fixed = realign_range(rel, lines, start_line, end_line, block) \
+                if block and not structure_balance(rel, block) else None
+            if fixed is None:
+                check_structure(rel, "".join(lines), new_text, lines, start_line, end_line)  # raises
+            else:
+                notes.append(f"line range adjusted from {start_line}-{end_line} to {fixed[0]}-{fixed[1]}: the requested "
+                             "range broke the bracket/tag balance (check the diff)")
+                start_line, end_line = fixed
+                new_text = "".join(lines[: start_line - 1]) + block + "".join(lines[end_line:])
+                data = new_text.encode("utf-8")
         if len(data) > MAX_WRITE_BYTES:
             raise ToolError(f"resulting file too large ({len(data)} bytes)")
-        summary = f"replace lines {start_line}-{end_line} of {rel}" + (" (deletion)" if not block else "")
-        return Proposal("replace_lines", "edit", rel, real, before, data, unified_diff(rel, before, data), summary)
+        summary = (f"replace lines {start_line}-{end_line} of {rel}" + (" (deletion)" if not block else "")
+                   + (" (range adjusted)" if notes else ""))
+        return Proposal("replace_lines", "edit", rel, real, before, data, unified_diff(rel, before, data), summary,
+                        notes=notes)
 
     # ------------------------------------------------------------------ application
 

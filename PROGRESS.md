@@ -373,3 +373,32 @@ Next step: Step 8 — documentation and codebase RAG (local indexing, path:line 
 Status: IN PROGRESS (code and tests committed for publication, validation and report to come).
 Files: `src/qce/rag/` (chunker, index, sourced answers, anti-injection safeguards), `scripts/rag_eval.py`, `tests/test_rag.py`, `reports/rag/`.
 Tests: 17 RAG tests passing, full suite 169 tests passing offline (29 skipped: macOS sandbox and a real LM Studio required).
+
+## Maintenance — agent reliability on LM Studio 0.4.30 (branch `english`, 2026-12-09 → 2026-12-11)
+Not a roadmap step: repairs after the LM Studio update; step 8 is unchanged.
+
+Problems found (measured):
+- **No tool ran**: LM Studio 0.4.30 renders tools with the GGUF's Hermes template; the model writes its calls as text
+  (`<xml>`, ```json). Main is affected too (fix_eval 0/4, bench 23/35). → `lmstudio/textcalls.py` recovers calls to
+  exposed tools; they go through the same validation, policy, approval and audit path (commit e5775ab).
+- **Line ranges off by one or more lines** with `replace_lines` (C 5-10 instead of 8-11, JS, HTML): the edit
+  duplicates or drops a `}` / `</div>`, and the model repeats the same call even when told why.
+  → `tools/write.py`: a line-number edit that changes the bracket/tag balance is **realigned** to a nearby range
+  (±3 lines) only if the new text is balanced on its own and every deleted line has a similar line in the new text,
+  in order (nothing is deleted silently); otherwise it is **rejected** with the lines around the range. The human
+  sees "range adjusted from a-b to c-d" in the proposal before approving.
+- **Refusal with a comment**: the model switched strategy (rewrote another product) instead of adjusting its
+  proposal. → the feedback now says to propose the same change again, adjusted to the comment.
+- Secret detection missed prefixed keys (`db_password = …`, `API_TOKEN=…`): fixed (the memory eval stored one).
+
+Results (context 4096, parallel 1; November main → english 2026-12-09 → english now):
+- fix_eval 4/4 → 1/4 → **3/4** (`reports/fix/20261211-170346`; Rust still fails: a balanced edit on the wrong line).
+- edit_eval 18/21 → 18/21 → **21/21** (`reports/edit/20261211-171432`).
+- agent_eval 5/8 + 3/3 → 5/8 + 3/3 → **5/8 + 3/3** (`reports/agent/20261211-170905`).
+- memory_eval 15/17 → 16/17 → **16/17** (`reports/memory/20261211-171230`).
+- Bench (unchanged by these fixes, 2026-12-09): 26/35 tasks, 134/160 checks, non-refusal 100 %.
+- Unit tests: 181 OK (6 skipped).
+
+Limitations: the balance check counts brackets and tags; it does not see wrong nesting with balanced counts, nor a
+balanced edit on the wrong line (Rust case). A 7B model's choice of line remains the weak point of `replace_lines`.
+Measurements are unreliable when the Mac swaps (LM Studio stalls 10 min, HTTP 400): check free memory first.

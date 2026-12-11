@@ -21,7 +21,7 @@ from qce.permissions import AccessDenied, Limits, Workspace  # noqa: E402
 from qce.permissions.checkpoints import CheckpointStore  # noqa: E402
 from qce.profiles import abliterated_violations  # noqa: E402
 from qce.tools import ToolError  # noqa: E402
-from qce.tools.write import MAX_WRITE_BYTES, WriteTools  # noqa: E402
+from qce.tools.write import MAX_WRITE_BYTES, WriteTools, describe_proposal  # noqa: E402
 
 
 def setup_ws() -> tuple[Workspace, CheckpointStore, WriteTools, Path]:
@@ -98,6 +98,49 @@ class WriteToolTests(unittest.TestCase):
         for bad in ((0, 1), (2, 1), (1, 99)):
             with self.assertRaisesRegex(ToolError, "invalid lines"):
                 self.w.replace_lines("app.py", *bad, "x")
+
+    def test_line_edit_off_by_some_lines_is_realigned(self) -> None:
+        # Real failure (fix_eval, c-words, LM Studio 0.4.30): the model meant lines 8-11 (loop + return) but asked
+        # for 5-10, which deletes the declarations and leaves one "}" too many. The range is realigned.
+        src = (Path(__file__).resolve().parents[1] / "examples/bugfix/c-words/words.c").read_text()
+        (self.proj / "words.c").write_text(src)
+        text = ("int in_word = 0;\nfor (const char *p = s; *p; p++) {\n    if (isspace((unsigned char)*p)) {\n"
+                "        in_word = 0;\n    } else if (!in_word) {\n        in_word = 1;\n        count++;\n    }\n}\n"
+                "return count;")
+        p = self.w.replace_lines("words.c", 5, 10, text)
+        self.assertIn("lines 8-11", p.summary)
+        self.assertIn("adjusted from 5-10 to 8-11", describe_proposal(p))
+        after = p.after.decode()  # type: ignore[union-attr]
+        self.assertIn("int count_words(const char *s) {\n    int count = 0;\n    if (s == 0", after)  # nothing lost
+        self.assertTrue(after.endswith("return count;\n}\n"))
+        self.assertNotIn("count + 1", after)
+
+    def test_unbalanced_line_edit_without_safe_range_is_rejected(self) -> None:
+        src = ('int f(int x) {\n    if (x > 0) {\n        return 1;\n    }\n    return 0;\n}\n')
+        (self.proj / "f.c").write_text(src)
+        with self.assertRaisesRegex(ToolError, r"\{\} \+1[\s\S]*off by one[\s\S]*<- in the range[\s\S]*edit_file"):
+            self.w.replace_lines("f.c", 3, 3, "        while (x) {\n        return 1;")
+        # A balanced structural change and brackets inside strings are not flagged.
+        self.w.replace_lines("f.c", 5, 5, "    if (x < 0) { return -1; }\n    return 0;")
+        self.w.replace_lines("f.c", 1, 1, 'static const char *OPEN = "{(";\nint f(int x) {')
+
+    def test_line_edit_that_breaks_html_tags_is_rejected(self) -> None:
+        # Real failure (edit_eval, phase B): replace_lines over the closing </div> of the previous product.
+        (self.proj / "index.html").write_text(
+            '<section id="products">\n    <div class="product">\n        <h3>Bread</h3>\n    </div>\n'
+            '    <div class="product">\n        <h3>Cake</h3>\n    </div>\n</section>\n')
+        with self.assertRaisesRegex(ToolError, r"<div> \+1"):
+            self.w.replace_lines("index.html", 4, 5, '\n    <div class="product">\n        <h3>Croissant</h3>')
+        with self.assertRaisesRegex(ToolError, r"<div> -1"):
+            self.w.insert_lines("index.html", 6, "    </div>")
+        # A self-contained product written over the previous product's closing </div> (edit_eval phase B):
+        # no nearby range keeps the balance without deleting another product → rejected, nothing lost.
+        with self.assertRaisesRegex(ToolError, r"<div> \+1"):
+            self.w.replace_lines("index.html", 4, 4, '    <div class="product">\n        <h3>Croissant</h3>\n    </div>')
+        ok = '    <div class="product">\n        <h3>Croissant</h3>\n        <img src="c.png"><br>\n    </div>'
+        self.assertIn("Croissant", self.w.insert_lines("index.html", 7, ok).after.decode())  # type: ignore[union-attr]
+        (self.proj / "notes.md").write_text("Steps:\n1) read\n")
+        self.w.insert_lines("notes.md", 2, "2) write")             # prose files are not checked
 
     def test_not_found_shows_closest_region(self) -> None:
         with self.assertRaisesRegex(ToolError, r"lines 4-5[\s\S]*def g\(\):") as cm:
@@ -216,6 +259,7 @@ class EditAgentTests(unittest.TestCase):
                                lambda p: (False, "use home.html instead"))
         self.assertFalse((self.proj / "index.html").exists())
         self.assertIn("use home.html instead", c.calls[1][-1]["content"])
+        self.assertIn("adjusted to the comment", c.calls[1][-1]["content"])
         self.assertEqual(res.events[0].decision, "denied")
 
     def test_no_approver_means_no_write(self) -> None:
