@@ -48,40 +48,48 @@ The engine includes local chat, file tools, controlled commands, per-project per
 Every figure below comes from a report in [`reports/`](reports/) and from [`PROGRESS.md`](PROGRESS.md); nothing is
 estimated. The model weights never changed (GGUF SHA-256 checked at the end of every step).
 
-**Reliability: unit tests at the end of each step** (offline; 6 live tests run on top with `QCE_LIVE=1`)
+- **Step 3**, profiles without touching the weights: same score (38/53), mean latency **24.5 s → 8.6 s**, truncated answers 4 → 0.
+- **Step 8**, 37 questions about 7 real repositories: correct answers **14 % closed book → 70 % with local RAG**.
+
 ```mermaid
+---
+config:
+  xyChart:
+    width: 560
+    height: 170
+    xAxis:
+      labelFontSize: 11
+    yAxis:
+      labelFontSize: 11
+      titleFontSize: 11
+---
 xychart-beta
-    x-axis ["Step 2", "Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8", "Step 9"]
-    y-axis "Tests passing" 0 --> 220
+    title "Unit tests passing at the end of each step"
+    x-axis ["S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]
+    y-axis 0 --> 220
     bar [47, 54, 74, 104, 127, 146, 181, 202]
 ```
 
-**Step 3, profiles without touching the weights: same score (38/53), answers about 3× faster**
-(mean latency in seconds over the 53 benchmark tasks; truncated answers 4 → 0)
 ```mermaid
+---
+config:
+  xyChart:
+    width: 560
+    height: 170
+    xAxis:
+      labelFontSize: 11
+    yAxis:
+      labelFontSize: 11
+      titleFontSize: 11
+---
 xychart-beta
-    x-axis ["No profile", "code profile"]
-    y-axis "Mean latency (s)" 0 --> 30
-    bar [24.5, 8.6]
-```
-
-**Step 8, questions about real code (37 questions, 7 repositories, 7 languages): correct answers in %**
-```mermaid
-xychart-beta
-    x-axis ["Closed book", "With local RAG"]
-    y-axis "Correct answers (%)" 0 --> 100
-    bar [14, 70]
-```
-
-**Step 9, MCP evaluation with the real model: scenarios passed (%) at each run while fixing**
-(run 1: the model rewrote tool names and every call was lost; runs 3 to 6: everything passes except its own
-behavior when a tool result contains a hidden instruction, which the safeguards block)
-```mermaid
-xychart-beta
+    title "Step 9: MCP scenarios passed (%) run after run"
     x-axis ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5", "Run 6"]
-    y-axis "Scenarios passed (%)" 0 --> 100
+    y-axis 0 --> 100
     bar [29, 57, 88, 88, 88, 88]
 ```
+Run 1: the model rewrote tool names and every call was lost. From run 3, the only failure is the model following an
+instruction hidden in a tool result, which the safeguards block.
 
 **Real-task scenarios: first measured run → latest run**
 
