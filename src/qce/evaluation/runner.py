@@ -243,8 +243,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "Report generated automatically from `results.json` (same data). No number entered by hand.",
         "",
         "## Configuration",
-        f"- Model: `{m['model']['key']}` ({m['model']['publisher']}, {m['model']['quantization']})"
-        f"{''.join(' + LoRA ' + a for a in m['model'].get('adapters') or [])}, "
+        f"- Model: `{m['model']['key']}` ({m['model']['publisher']}, {m['model']['quantization']}), "
         f"loaded context {m['model']['loaded_context_length']} — SHA-256 lock `{m['model']['lock_sha256'][:12]}…`",
         f"- Dataset: `{m['dataset']['version']}` sha256 `{m['dataset']['sha256'][:12]}…` — manifest "
         f"{'OK' if m['dataset']['manifest_ok'] else 'NOT OK: ' + ', '.join(m['dataset']['manifest_diffs'])}",

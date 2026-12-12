@@ -27,10 +27,9 @@ The roadmap moves from layers around the model to changes to the model itself:
    one fix hid a regression, which is why every diff still needs human review).
 4. **Give the model context**: per-project persistent memory, then local RAG over the codebase
    (14 % → 70 % on 37 questions about 7 real repositories).
-5. **Adapt the model itself**: small LoRA adapters and distillation — always as separate adapters
-   that can be switched off, evaluated on both coding gains and preserved abliterated behavior. A
-   first self-distillation trial (2026-12) gave no measurable gain on HumanEval, so no adapter is
-   in use ([report](reports/distillation/20261212-selfdistill.md)).
+5. **Adapt the model itself** (planned): small LoRA/QLoRA adapters, then possibly targeted
+   distillation — always as separate adapters that can be switched off, evaluated on both coding
+   gains and preserved abliterated behavior.
 
 The improvements target general coding ability, with no preferred language or framework. All
 figures above come from [`PROGRESS.md`](PROGRESS.md) and the reports in `reports/`.

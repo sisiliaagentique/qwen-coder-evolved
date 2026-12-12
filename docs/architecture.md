@@ -31,7 +31,7 @@ Q6_K suggested (we keep Q4_K_S: limited RAM and disk).
 ## 2. Constraints driving the stack
 1. **Memory**: 4.46 GB model + KV cache. At 32k tokens the KV (28 layers × 4 KV heads × 128 dim × 2 × fp16) ≈ 1.8 GB per sequence; with `n_parallel=4` the unified cache stays shared. The machine already swaps: aim for 8-16k context, to be measured in step 1.
 2. **Disk**: 28 GB free. No weight copies, no Q6_K, no fp16 HF checkpoint (~15 GB) before freeing space. Potential blocker for step 12.
-3. **Fine-tuning**: a Q4 GGUF cannot be trained directly. The 2026-12 trial dequantizes it into a separate MLX copy (`training/convert_gguf_to_mlx.py`, so the abliteration is kept), trains a LoRA with MLX-LM, exports it to a llama.cpp LoRA GGUF and serves it beside the untouched GGUF with llama-server (`training/serve_adapter.sh`, `QCE_BACKEND=llama-server`). 16 GB is enough for a 7B LoRA with gradient checkpointing.
+3. **Fine-tuning**: a Q4 GGUF cannot be trained directly. It will need the safetensors checkpoint (abliterated, or base + the same Heretic procedure) and MLX-LM for a LoRA. 16 GB makes a 7B QLoRA possible but tight. To be assessed in step 12, without downloading anything before then.
 
 ## 3. Proposed stack (validated step by step)
 - **Language**: typed Python 3.11+; `unittest` tests (stdlib). `mypy`/`ruff`/`pytest` to be added later with consent (download).

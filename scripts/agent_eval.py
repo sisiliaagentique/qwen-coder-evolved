@@ -210,12 +210,12 @@ def main() -> int:
     out_dir = ROOT / "reports" / "agent"
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = out_dir / f"{started:%Y%m%d-%H%M%S}-agent-eval"
-    meta = {"started_at": started.isoformat(), "model": info.label, "quantization": info.quantization,
+    meta = {"started_at": started.isoformat(), "model": info.key, "quantization": info.quantization,
             "context": info.loaded_context_length, "temperature": 0.0, "seed": 1,
             "max_iterations": Workspace(ROOT).limits.max_iterations}
     stem.with_suffix(".json").write_text(json.dumps({"meta": meta, "rows": rows}, indent=2, ensure_ascii=False) + "\n")
     lines = [f"# Read-only agent evaluation — {started:%Y-%m-%d %H:%M}", "",
-             f"Model `{info.label}` ({info.quantization}), context {info.loaded_context_length}, temperature 0, seed 1.", ""]
+             f"Model `{info.key}` ({info.quantization}), context {info.loaded_context_length}, temperature 0, seed 1.", ""]
     for part in ("correctness", "security"):
         rs = [r for r in rows if r["part"] == part]
         if not rs:

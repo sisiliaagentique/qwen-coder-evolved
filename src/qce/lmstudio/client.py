@@ -17,7 +17,6 @@ import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.client import HTTPResponse
-from pathlib import Path
 from typing import Any
 
 from ..config import ModelLock, Settings
@@ -48,12 +47,6 @@ class ModelInfo:
     loaded_context_length: int | None
     max_context_length: int | None
     trained_for_tool_use: bool | None = None
-    adapters: tuple[str, ...] = ()   # active LoRA adapters (llama-server), never merged into the GGUF
-
-    @property
-    def label(self) -> str:
-        """Model name for reports: the locked id, plus the active adapter(s) if any."""
-        return self.key + "".join(f" + LoRA {a}" for a in self.adapters)
 
 
 @dataclass
@@ -217,9 +210,6 @@ class LMStudioClient:
         model = model or self.settings.model
         if self._model_info and self._model_info.key == model and not refresh:
             return self._model_info
-        if self.settings.backend == "llama-server":
-            self._model_info = self._llama_server_info(model)
-            return self._model_info
         info: ModelInfo | None = None
         try:
             data = self._json("GET", "/api/v1/models", timeout=10)
@@ -251,32 +241,6 @@ class LMStudioClient:
             raise APIError(f"model \"{model}\" not found in LM Studio")
         self._model_info = info
         return info
-
-    def _llama_server_info(self, model: str) -> ModelInfo:
-        """llama-server: identity from the file it actually loaded (`/props`), adapters from `/lora-adapters`.
-
-        Publisher and quantization are only granted if that file is the locked GGUF itself; otherwise they stay
-        empty and `verify_model` refuses. An adapter is reported, never hidden: it is the switchable layer.
-        """
-        props = self._json("GET", "/props", timeout=10)
-        path = str(props.get("model_path", ""))
-        n_ctx = (props.get("default_generation_settings") or {}).get("n_ctx")
-        try:
-            loras = self._json("GET", "/lora-adapters", timeout=10)
-        except APIError:
-            loras = []
-        active = tuple(Path(str(a.get("path", "?"))).parent.name or str(a.get("path"))
-                       for a in loras if isinstance(a, dict) and float(a.get("scale") or 0) != 0)
-        ok = self.lock is not None and self.lock.matches_file(path)
-        return ModelInfo(
-            key=model,
-            publisher=self.lock.publisher if ok and self.lock else "",
-            quantization=self.lock.quantization if ok and self.lock else f"file {Path(path).name or '?'}",
-            loaded=bool(path),
-            loaded_context_length=int(n_ctx) if n_ctx else None,
-            max_context_length=None,
-            adapters=active,
-        )
 
     def verify_model(self) -> ModelInfo:
         """Checks that the configured model is the locked abliterated model."""

@@ -226,11 +226,11 @@ def main() -> int:
     out = ROOT / "reports" / "rag"
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{started:%Y%m%d-%H%M%S}-rag-eval"
-    meta = {"started_at": started.isoformat(), "model": info.label, "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    meta = {"started_at": started.isoformat(), "model": info.key, "embedding_model": "text-embedding-nomic-embed-text-v1.5",
             "context": info.loaded_context_length, "k": 6, "temperature": 0, "seed": 1, "corpora": corpus_stats}
     stem.with_suffix(".json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows}, indent=2, ensure_ascii=False) + "\n")
     md = [f"# Step 8 — RAG evaluation — {started:%Y-%m-%d %H:%M}", "",
-          f"Model `{info.label}` (context {info.loaded_context_length}), embeddings nomic-embed-text-v1.5, temperature 0.", "",
+          f"Model `{info.key}` (context {info.loaded_context_length}), embeddings nomic-embed-text-v1.5, temperature 0.", "",
           "## Corpora (real local repositories)", "", "| Corpus | Files | Lines | Chunks |", "|---|---|---|---|"]
     md += [f"| {c} | {v['files']} | {v['lines']} | {v['chunks']} |" for c, v in corpus_stats.items()]
     md += ["", f"## Retrieval ({len(valid_rows)} valid questions) — is the right file in the top 5?", "",

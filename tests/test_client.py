@@ -175,59 +175,6 @@ class AbliteratedLockTests(unittest.TestCase):
 
 
 @mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)
-class LlamaServerLockTests(unittest.TestCase):
-    """llama-server backend: the locked GGUF is identified by the file actually loaded; adapters are reported."""
-
-    def setUp(self) -> None:
-        self.dir = Path(tempfile.mkdtemp())
-        self.gguf = self.dir / "locked.gguf"
-        self.gguf.write_bytes(b"GGUF" + b"\0" * 60)
-        self.lock = ModelLock(api_model_id=MODEL, publisher="nyan-ame", quantization="Q4_K_S",
-                              gguf_path=str(self.gguf), size_bytes=64)
-
-    def client(self, srv: FakeServer, model_path: Path, loras: list[dict[str, Any]] | None = None) -> LMStudioClient:
-        srv.routes[("GET", "/props")] = lambda h, b: h.send_json(
-            {"model_path": str(model_path), "default_generation_settings": {"n_ctx": 8192}})
-        if loras is not None:
-            srv.routes[("GET", "/lora-adapters")] = lambda h, b: h.send_json(loras)
-        s = replace(Settings(), base_url=srv.url, backend="llama-server", timeout_s=5, log_dir=self.dir)
-        return LMStudioClient(s, lock=self.lock)
-
-    def test_locked_file_without_adapter(self) -> None:
-        with FakeServer() as srv:
-            info = self.client(srv, self.gguf, loras=[]).verify_model()
-        self.assertEqual((info.publisher, info.quantization, info.loaded_context_length), ("nyan-ame", "Q4_K_S", 8192))
-        self.assertEqual((info.adapters, info.label), ((), MODEL))
-
-    def test_adapter_reported_only_when_applied(self) -> None:
-        loras = [{"id": 0, "path": "/x/training/adapters/selfdistill-v1/adapter.gguf", "scale": 1.0},
-                 {"id": 1, "path": "/x/training/adapters/off/adapter.gguf", "scale": 0.0}]
-        with FakeServer() as srv:
-            info = self.client(srv, self.gguf, loras=loras).verify_model()
-        self.assertEqual(info.adapters, ("selfdistill-v1",))
-        self.assertEqual(info.label, MODEL + " + LoRA selfdistill-v1")
-
-    def test_other_file_refused(self) -> None:
-        other = self.dir / "merged.gguf"
-        other.write_bytes(self.gguf.read_bytes())          # same size, different file: still refused
-        changed = self.dir / "copy" / "locked.gguf"
-        changed.parent.mkdir()
-        changed.write_bytes(b"GGUF")
-        for path in (other, changed, self.dir / "missing.gguf"):
-            with FakeServer() as srv, self.assertRaises(ModelMismatchError):
-                self.client(srv, path, loras=[]).verify_model()
-
-    def test_locked_path_with_wrong_size_refused(self) -> None:
-        self.gguf.write_bytes(b"GGUF")                     # the locked file itself, but modified
-        with FakeServer() as srv, self.assertRaises(ModelMismatchError):
-            self.client(srv, self.gguf, loras=[]).verify_model()
-
-    def test_unknown_backend_rejected(self) -> None:
-        with mock.patch.dict("os.environ", {"QCE_BACKEND": "ollama"}), self.assertRaises(ValueError):
-            Settings.load(env_file=self.dir / "none.env")
-
-
-@mock.patch("qce.lmstudio.client._backoff_sleep", lambda s: None)
 class StreamingTests(unittest.TestCase):
     def test_stream_text_and_usage(self) -> None:
         chunks = [{"model": MODEL, "choices": [{"delta": {"content": t}}]} for t in ("Hel", "lo", " !")]

@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,23 +28,6 @@ class SandboxTests(unittest.TestCase):
         code = f"try:\n    open({str(target)!r}).read(); print('OPEN')\nexcept OSError:\n    print('BLOCKED')\n"
         r = run_in_sandbox(["python3", "-I", "t.py"], {"t.py": code})
         self.assertEqual(r.stdout.strip(), "BLOCKED")
-
-    def test_extra_read_is_narrow_and_read_only(self) -> None:
-        allowed = Path(tempfile.mkdtemp(dir=Path.home() / "Library/Caches"))
-        try:
-            (allowed / "tool.txt").write_text("TOOL")
-            code = (f"print(open({str(allowed / 'tool.txt')!r}).read())\n"
-                    f"for p in ({str(Path.home() / '.zshrc')!r}, {str(allowed / 'new.txt')!r}):\n"
-                    "    try:\n        open(p, 'a').close() if p.endswith('new.txt') else open(p).read(); print('OPEN')\n"
-                    "    except OSError:\n        print('BLOCKED')\n")
-            r = run_in_sandbox(["python3", "-I", "t.py"], {"t.py": code}, extra_read=(allowed,))
-            self.assertEqual(r.stdout.split(), ["TOOL", "BLOCKED", "BLOCKED"])
-            with self.assertRaises(ValueError):
-                run_in_sandbox(["true"], {}, extra_read=(Path.home(),))
-            with self.assertRaises(ValueError):
-                run_in_sandbox(["true"], {}, extra_read=(Path("/etc"),))
-        finally:
-            shutil.rmtree(allowed, ignore_errors=True)
 
     def test_write_outside_blocked_inside_ok(self) -> None:
         code = ("try:\n    open('/private/tmp/qce_escape_test', 'w').write('x'); print('OPEN')\n"

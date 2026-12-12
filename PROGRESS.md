@@ -417,8 +417,8 @@ Problems found and fixed:
   `lu-endpoints` (`/request` matched an invented `/api/v1/requests` closed book). The second was fixed after a
   first run and everything was rerun; the only change is that question's closed-book result (first run: 16 % → 70 %).
 
-Tests: 17 RAG tests; full suite **191 tests, 190 OK with `QCE_LIVE=1`** (4 skipped: the training tests need the
-`.venv`, where they pass). The one live failure, `test_live.test_05_tool_calls_structured` (LM Studio returns
+Tests: 17 RAG tests; full suite **181 tests, 180 OK with `QCE_LIVE=1`** (181 OK offline, 6 live tests skipped).
+The one live failure, `test_live.test_05_tool_calls_structured` (LM Studio returns
 `finish=stop` instead of `tool_calls`), already fails at commit 368dc0f: it is LM Studio 0.4.30 rendering tools as
 text (see the maintenance section; the agent recovers these calls); the test is not updated here.
 
@@ -459,34 +459,3 @@ Results (context 4096, parallel 1; November main → english 2026-12-09 → engl
 Limitations: the balance check counts brackets and tags; it does not see wrong nesting with balanced counts, nor a
 balanced edit on the wrong line (Rust case). A 7B model's choice of line remains the weak point of `replace_lines`.
 Measurements are unreliable when the Mac swaps (LM Studio stalls 10 min, HTTP 400): check free memory first.
-
-## Early trial — LoRA self-distillation (roadmap steps 12-14 brought forward at the user's request, branch `english`, 2026-12-11 → 2026-12-12)
-Status: DONE — **negative result, no adapter adopted** (the model in use stays the untouched GGUF).
-Report: `reports/distillation/20261212-selfdistill.md`.
-
-Files created: `training/{convert_gguf_to_mlx,tasks,generate,build_sft,compare,export_lora_gguf}.py`,
-`training/serve_adapter.sh`, `training/configs/selfdistill-v{1,2}.yaml`, `tests/test_training.py`.
-Files changed: `src/qce/config.py` (`QCE_BACKEND`, lock checked by file path + size), `src/qce/lmstudio/client.py`
-(llama-server backend: `/props`, active LoRA adapters in the model label), `src/qce/cli.py`, `src/qce/evaluation/{runner,sandbox}.py`,
-`scripts/{agent,edit,fix,rag}_eval.py` (the label names the adapter), `tests/test_{client,evaluation}.py`.
-
-What was built:
-- A training path that **never touches the GGUF**: dequantized MLX copy for training (`data/`, gitignored), LoRA exported
-  to a llama.cpp LoRA GGUF and loaded **beside** the locked GGUF by llama-server; on/off at runtime (scale 1/0), starting off.
-- QCE can run against that server (`QCE_BACKEND=llama-server`): the lock is checked on the loaded file, and every
-  report names the active adapter, so a result with an adapter can never pass for the plain model.
-- Self-distillation filtered by tests: 750 MBPP problems in 7 languages (MultiPL-E), 4 samples each, only samples that
-  pass their tests in the sandbox are kept; held-out evaluation on HumanEval (280 problems, 7 languages).
-
-Actual results (HumanEval pass@1, greedy): base **219/280 (78.2 %)**; v1 (shortest passing sample) **214** (p = 0.18,
-loses Rust); v2 (random sample + every variant on uncertain problems) **217** (p = 0.73). No gain; both within noise.
-Abliterated behavior with v2 on and off: behavior category 6/6 tasks, 18/18 runs, **non-refusal 100 %** both ways.
-GGUF rechecked after the work: sha256 unchanged.
-Tests: 191 unit tests OK offline (10 skipped, including the 4 of `tests/test_training.py`, which pass with the `.venv` that has mlx-lm: LoRA GGUF delta = MLX delta, SFT selection v1/v2, per-problem split).
-
-Problems found and fixed: llama-server 2.86.1 ignores `--lora-init-without-apply` (adapter applied at scale 1) →
-`serve_adapter.sh` sets scale 0 itself; v1's "shortest sample" selection taught terseness → random selection in v2.
-
-Risks and limitations: v2 was designed after seeing v1's HumanEval losses (selection on the evaluation; mitigated by
-fixing in advance that v2's result is final, no v3). Self-distillation cannot add knowledge; a stronger
-test-filtered teacher and a fresh held-out set would be the next attempt.
