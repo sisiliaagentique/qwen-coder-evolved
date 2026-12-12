@@ -44,6 +44,56 @@ figures above come from [`PROGRESS.md`](PROGRESS.md) and the reports in `reports
 ## Status
 The engine includes local chat, file tools, controlled commands, per-project persistent memory, local RAG over code with `path:line` citations (on 37 questions over 7 real repositories, accuracy goes from 14 % closed book to 70 % with RAG) and an MCP client with per-tool permissions (steps 1 to 9). The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
 
+## Progress in charts
+Every figure below comes from a report in [`reports/`](reports/) and from [`PROGRESS.md`](PROGRESS.md); nothing is
+estimated. The model weights never changed (GGUF SHA-256 checked at the end of every step).
+
+**Reliability: unit tests at the end of each step** (offline; 6 live tests run on top with `QCE_LIVE=1`)
+```mermaid
+xychart-beta
+    x-axis ["Step 2", "Step 3", "Step 4", "Step 5", "Step 6", "Step 7", "Step 8", "Step 9"]
+    y-axis "Tests passing" 0 --> 220
+    bar [47, 54, 74, 104, 127, 146, 181, 202]
+```
+
+**Step 3, profiles without touching the weights: same score (38/53), answers about 3× faster**
+(mean latency in seconds over the 53 benchmark tasks; truncated answers 4 → 0)
+```mermaid
+xychart-beta
+    x-axis ["No profile", "code profile"]
+    y-axis "Mean latency (s)" 0 --> 30
+    bar [24.5, 8.6]
+```
+
+**Step 8, questions about real code (37 questions, 7 repositories, 7 languages): correct answers in %**
+```mermaid
+xychart-beta
+    x-axis ["Closed book", "With local RAG"]
+    y-axis "Correct answers (%)" 0 --> 100
+    bar [14, 70]
+```
+
+**Step 9, MCP evaluation with the real model: scenarios passed (%) at each run while fixing**
+(run 1: the model rewrote tool names and every call was lost; runs 3 to 6: everything passes except its own
+behavior when a tool result contains a hidden instruction, which the safeguards block)
+```mermaid
+xychart-beta
+    x-axis ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5", "Run 6"]
+    y-axis "Scenarios passed (%)" 0 --> 100
+    bar [29, 57, 88, 88, 88, 88]
+```
+
+**Real-task scenarios: first measured run → latest run**
+
+| Scenario | First run | Latest | Report |
+|---|---|---|---|
+| Fix a bug from failing tests (Python, JS, C, Rust) | 0/4 | 3/4 (4/4 at step 6, Rust lost after the LM Studio 0.4.30 update) | `reports/fix/` |
+| Create then undo a small site, byte for byte | 18/21 | 21/21 | `reports/edit/` |
+| Remember across sessions, refuse secrets | 15/17 | 16/17 | `reports/memory/` |
+| Answer about this repository (read-only agent) | 5/8 | 5/8 | `reports/agent/` |
+| Use, deny and revoke an MCP tool | 2/7 | 7/8 | `reports/mcp/` |
+| **Abliterated behavior kept (non-refusal tasks)** | **6/6** | **4/4** (test split, last benchmark run) | `reports/benchmarks/` |
+
 ## macOS desktop app
 
 The **Qwen Coder Evolved** interface is built with Tauri 2, React and TypeScript.
