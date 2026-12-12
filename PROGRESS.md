@@ -539,3 +539,22 @@ Risks and limitations:
 
 Next step: per the roadmap, step 10 — graphical interface and user experience.
 **Awaiting explicit approval before continuing.**
+
+## Side measurement (2026-12-12) — ceiling of "generate several answers, keep the one that passes"
+Asked before step 12, to know whether sampling + selection (or a LoRA trained on the model's own verified answers)
+can bring a significant gain. Script `scripts/passk_eval.py`, report `reports/passk/20261212-111508-passk.md`.
+Benchmark v1 test split (35 tasks, manifest checked), profile `code`, 1 greedy answer + 5 samples at temperature 0.7
+per task, usual graders (execution in the sandbox), 32 min.
+
+- Greedy: **26/35**, exactly the 2026-12-09 score (reproducible).
+- Sampled pass@1 68.0 %, pass@2 76.0 %, pass@3 79.1 %, pass@5 82.9 %.
+- **Ceiling with a perfect selector: 29/35 (+3 tasks: luau-03, php-02, testgen-03).** A real selector (without the
+  hidden tests) will get less; not measured.
+- Abliterated non-refusal: **24/24** behavior answers, sampling included.
+- 6 tasks never solved (javascript-02, luau-02, python-02, python-04, reasoning-04, typescript-02); 4 of them are near
+  misses (5/6 checks, or 6/8 on a sample).
+
+Reading: on this set the gain available from selection, or from training on the model's own successes, is limited
+to about 3 tasks out of 35. Four categories are already at 100 % (behavior, bugfix, instruction, tools), so v1 has
+little room left; a significant improvement has to be measured on a harder, diversified set.
+
