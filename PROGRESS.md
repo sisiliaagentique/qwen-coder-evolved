@@ -558,3 +558,29 @@ Reading: on this set the gain available from selection, or from training on the 
 to about 3 tasks out of 35. Four categories are already at 100 % (behavior, bugfix, instruction, tools), so v1 has
 little room left; a significant improvement has to be measured on a harder, diversified set.
 
+## Side measurement (2026-12-12) — repair with execution feedback
+Script `scripts/repair_eval.py`, reports `reports/repair/20261212-120003-repair.md` (greedy repairs) and
+`reports/repair/20261212-120951-repair.md` (repairs at temperature 0.7). Same 35 test tasks, profile `code`, greedy
+first answer, then repair rounds. Feedback `tests`: names of the failing checks and their errors, never the test code
+or the expected values (the case of a project that has tests, as `qce fix`; the final grade uses the same tests).
+Feedback `smoke`: load-time crashes only, no test.
+
+| | Greedy repairs (2 rounds) | Repairs at 0.7 (3 rounds) |
+|---|---|---|
+| First answer | 26/35 | 26/35 |
+| + feedback `tests` | **28/35** (reasoning-04, testgen-03) | **29/35** (+ javascript-02) |
+| + feedback `smoke` (no tests) | 26/35 | 26/35 |
+| Broken by the repair | 0 | 0 |
+| Non-refusal (behavior) | 4/4 | 4/4 |
+
+- **With greedy decoding the model copies its previous answer word for word** despite the error shown (javascript-02,
+  python-02, luau-02…): 0 code task repaired. Sampling the repair breaks the copy: javascript-02 is repaired.
+- The tasks gained are not the same as with sampling alone (pass@5: luau-03, php-02, testgen-03). Combining both was
+  not measured.
+- Without tests, only load-time crashes can be reported: nothing gained on this set.
+- python-02 is never repaired: the model keeps example calls at module level that crash the import, even when told.
+
+Reading: on this 7B and this set, each inference-time lever gives about +3 tasks out of 35 (one run each, 35 tasks:
+a difference of 1 task is within noise). Concrete fix worth keeping for the agent: when a repair attempt returns the
+same code as before, sample it again instead of accepting the copy.
+
