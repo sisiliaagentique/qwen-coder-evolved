@@ -1,0 +1,12 @@
+# MCP servers QCE may start (step 9). See src/qce/mcp/config.py for every key.
+# Nothing is inherited from your environment: `env` takes literal values only.
+# Permissions per tool: bin/qce mcp tools <server>, then bin/qce mcp allow / revoke.
+
+[servers.demo]
+description = "Harmless local test server (text stats, hashes, Base64), standard library only"
+command = ["python3", "-I", "{root}/examples/mcp/demo_server.py"]
+trust = "trusted"
+sandbox = true
+network = false
+read_paths = ["{root}/examples/mcp"]
+timeout_s = 20

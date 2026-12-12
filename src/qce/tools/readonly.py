@@ -31,6 +31,8 @@ class Tool:
     parameters: dict[str, Any]
     func: Callable[..., str]
     read_only: bool = True
+    # Own argument validation (MCP tools: the server's JSON Schema); raises ValueError on invalid arguments.
+    validate: Callable[[Any], dict[str, Any]] | None = None
 
     def schema(self) -> dict[str, Any]:
         return {"type": "function", "function": {"name": self.name, "description": self.description, "parameters": self.parameters}}
@@ -41,6 +43,11 @@ class Tool:
 
 def validate_args(tool: Tool, args: Any) -> dict[str, Any]:
     """Strict validation (subset of JSON Schema) with safe coercion of integers/booleans written as text."""
+    if tool.validate is not None:
+        try:
+            return tool.validate(args)
+        except ValueError as e:
+            raise ToolError(str(e)) from e
     if not isinstance(args, dict):
         raise ToolError("arguments must be a JSON object")
     props: dict[str, Any] = tool.parameters.get("properties", {})

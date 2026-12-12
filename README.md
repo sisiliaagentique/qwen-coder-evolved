@@ -42,7 +42,7 @@ figures above come from [`PROGRESS.md`](PROGRESS.md) and the reports in `reports
 > Integrity is checked with a SHA-256 hash (`config/model.lock.json`).
 
 ## Status
-The engine includes local chat, file tools, controlled commands, per-project persistent memory and local RAG over code with `path:line` citations (steps 1 to 8; on 37 questions over 7 real repositories, accuracy goes from 14 % closed book to 70 % with RAG). The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
+The engine includes local chat, file tools, controlled commands, per-project persistent memory, local RAG over code with `path:line` citations (on 37 questions over 7 real repositories, accuracy goes from 14 % closed book to 70 % with RAG) and an MCP client with per-tool permissions (steps 1 to 9). The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
 
 ## macOS desktop app
 
@@ -149,6 +149,19 @@ summary, fact; deduplication, per-kind expiry, provenance for every memory. **Se
 (keys, tokens, passwords, cards…). Real erasure (`secure_delete` + compaction, verifiable in the file).
 `qce agent` injects preferences and decisions into the context and can **propose** a memory (`remember`), subject
 to your approval; citing a memory that does not exist triggers a warning. `--no-memory` turns it off.
+
+### MCP servers (step 9)
+```bash
+bin/qce mcp list                              # servers from config/mcp.toml
+bin/qce mcp tools demo                        # start the server, list its tools and their permission
+bin/qce mcp allow demo hash_text              # allow one tool (pinned to its current definition); --auto: no approval
+bin/qce mcp revoke demo hash_text             # or `revoke demo` for the whole server
+bin/qce agent --mcp demo "What is the SHA-256 of the text release-9?"
+```
+Servers start without a shell, with nothing from your environment, and by default in the sandbox (no network, no
+reading `/Users` outside the folders you list). Third-party server tools stay hidden until you allow them; every call
+is shown to you with its exact arguments unless you chose `--auto` for a trusted server. Secrets and paths to
+sensitive files are never sent. If a server changes a tool after you allowed it, the tool is suspended.
 
 ### Benchmark
 ```bash

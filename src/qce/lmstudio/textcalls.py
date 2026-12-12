@@ -17,7 +17,7 @@ from typing import Any
 
 MAX_CALLS = 4  # per message, like a reasonable batch of native calls
 _DECODER = json.JSONDecoder(strict=False)  # tolerates raw newlines inside strings (frequent in file content)
-_WRAPPERS = re.compile(r"```[\w+#-]*\s*\n?|```|</?(?:tool_call|xml|tool|function_call|json)>|\[/?TOOL_REQUEST\]",
+_WRAPPERS = re.compile(r"```[\w+#-]*\s*\n?|```|</?(?:tool_call|tool_request|xml|tool|function_call|json)>|\[/?TOOL_REQUEST\]",
                        re.IGNORECASE)
 
 

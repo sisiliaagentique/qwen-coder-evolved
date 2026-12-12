@@ -211,6 +211,23 @@ def cmd_agent(args: argparse.Namespace) -> int:
         print("RAG index: missing (bin/qce index build --workspace … to enable codebase_search)\n")
     else:
         print(f"RAG index: {rag.stats()['chunks']} chunks — codebase_search tool available\n")
+    mcp = None
+    if args.mcp:
+        from .mcp import McpConfigError, McpError
+
+        try:
+            mcp = _mcp_registry(audit)
+            for server in args.mcp:
+                found = mcp.discover(server)
+                shown = [f"{t.name} ({t.state})" for t in found]
+                print(f"MCP {mcp.servers[server].summary()}: {', '.join(shown) or 'no tool'}")
+        except (McpConfigError, McpError, KeyError) as e:
+            print(f"Error: MCP: {e}", file=sys.stderr)
+            if mcp is not None:
+                mcp.close()
+            return 2
+        exposed = [t.agent_name for t in mcp.tools.values() if t.exposed]
+        print(f"MCP tools offered to the model: {', '.join(exposed) or 'none'} (calls in mode ask need your approval)\n")
     agent: ReadOnlyAgent
     if args.edit:
         from .tools.executor import Executor
@@ -220,18 +237,154 @@ def cmd_agent(args: argparse.Namespace) -> int:
                           audit=audit, temperature=args.temperature, seed=args.seed, store=store,
                           executor=Executor(ws, store=store) if args.commands else None,
                           command_approver=_interactive_command_approver if args.commands else None,
-                          memory=memory, memory_approver=_interactive_memory_approver if memory else None, rag=rag)
+                          memory=memory, memory_approver=_interactive_memory_approver if memory else None, rag=rag,
+                          mcp=mcp, mcp_approver=lambda t, a: _interactive_mcp_approver(t, a, tainted=mcp.tainted))
         print(f"Change session: {agent.store.session}\n")
     else:
         agent = ReadOnlyAgent(c, ws, approver=ask if args.ask else None, on_event=lambda e: print(e.line(), flush=True),
                               audit=audit, temperature=args.temperature, seed=args.seed, memory=memory,
-                              memory_approver=_interactive_memory_approver if memory else None, rag=rag)
+                              memory_approver=_interactive_memory_approver if memory else None, rag=rag,
+                              mcp=mcp, mcp_approver=lambda t, a: _interactive_mcp_approver(t, a, tainted=mcp.tainted))
     t0 = time.perf_counter()
-    res = agent.run(question)
+    try:
+        res = agent.run(question)
+    finally:
+        if mcp is not None:
+            mcp.close()
     print("\n" + res.answer)
     print(f"\n[{res.iterations} iteration(s), {len(res.events)} tool call(s), stop: {res.stopped}, "
           f"{res.prompt_tokens}+{res.completion_tokens} tokens, {time.perf_counter() - t0:.1f} s]", file=sys.stderr)
     return 0
+
+
+# --------------------------------------------------------------------------- MCP (step 9)
+
+
+def _mcp_audit() -> Any:
+    from .agent import AuditLog
+
+    return AuditLog(Settings.load().log_dir / "agent-audit.jsonl")
+
+
+def _interactive_mcp_approver(tool: Any, args: dict[str, Any], tainted: bool = False) -> bool:
+    import json as _json
+
+    blob = _json.dumps(args, ensure_ascii=False, indent=2)
+    shown = blob if len(blob) <= 1500 else blob[:1500] + f"\n… ({len(blob)} characters in all, sent in full)"
+    print("\n" + "─" * 72)
+    print(f"MCP call to the {'trusted' if tool.trusted else 'THIRD-PARTY'} server {tool.server!r}: {tool.name}")
+    print("Exactly these arguments will leave QCE:\n" + shown)
+    from .memory.secrets import find_secrets
+
+    if find_secrets(blob):
+        print("⚠ They contain a random-looking string (Base64, hash… or a key): check it is not a secret.")
+    if tainted:
+        print("⚠ An earlier tool result contained instruction-like text: this call may come from it.")
+    print("─" * 72)
+    try:
+        return input("Send? [y/N] ").strip().lower() in {"o", "oui", "y", "yes"}
+    except EOFError:
+        return False
+
+
+def _mcp_registry(audit: Any = None) -> Any:
+    from .mcp import GrantStore, McpRegistry, load_servers
+
+    return McpRegistry(load_servers(), GrantStore(), audit=audit)
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from .mcp import GrantError, McpConfigError, McpError
+
+    audit = _mcp_audit()
+    try:
+        reg = _mcp_registry(audit)
+    except McpConfigError as e:
+        print(f"Error in the MCP configuration: {e}", file=sys.stderr)
+        return 2
+    try:
+        if args.mcp_cmd == "list":
+            if not reg.servers:
+                print("No MCP server configured (config/mcp.toml).")
+            for cfg in reg.servers.values():
+                revoked = " — REVOKED" if reg.grants.server_revoked(cfg.name) else ""
+                print(f"{cfg.summary()}{revoked}\n  {cfg.description}\n  command: {' '.join(cfg.command)}")
+                for name, rec in sorted(reg.grants.data["servers"].get(cfg.name, {}).get("tools", {}).items()):
+                    print(f"    {name}: {rec['mode']} (decided {rec['at']})")
+            return 0
+        server = args.server
+        if args.mcp_cmd == "revoke":
+            if server not in reg.servers:
+                print(f"Error: unknown MCP server {server!r}", file=sys.stderr)
+                return 2
+            reg.grants.revoke(server, args.tool)
+            audit.write("mcp_revoke", server=server, tool=args.tool or "*")
+            print(f"Revoked: {server}{'/' + args.tool if args.tool else ' (all its tools)'}. "
+                  "It takes effect at the next call, including in a running session.")
+            return 0
+        tools = reg.discover(server)
+        c = reg.clients[server]
+        if args.mcp_cmd == "tools":
+            print(f"{reg.servers[server].summary()} — {c.server_info.get('name', '?')} {c.server_info.get('version', '')}, "
+                  f"protocol {c.protocol_version}, sandbox {'yes' if c.isolated else 'NO'}")
+            if c.instructions:
+                print(f"Server instructions (shown to you, never to the model): {c.instructions[:300]}")
+            for t in tools:
+                props = ", ".join(t.schema.get("properties", {}))
+                flags = (" ⚠ instruction-like wording" if t.flagged else "") + (f" ✖ {t.problem}" if t.problem else "")
+                print(f"  {t.name:<16} {t.state:<8} fp {t.fingerprint[:12]}  ({props}){flags}\n      {t.description[:160]}")
+                if t.unchecked:
+                    print(f"      not checked locally: {', '.join(t.unchecked[:6])}")
+            print("\nStates: off = hidden from the model, ask = each call approved by you, auto = no approval "
+                  "(trusted servers only), changed = definition changed since you allowed it (suspended).")
+            return 0
+        tool = next((t for t in tools if t.name == args.tool), None)
+        if tool is None:
+            print(f"Error: {server} has no tool {args.tool!r} ({', '.join(t.name for t in tools)})", file=sys.stderr)
+            return 2
+        if args.mcp_cmd == "allow":
+            mode = "auto" if args.auto else "ask"
+            print(f"{tool.name} on {server} ({'trusted' if tool.trusted else 'THIRD-PARTY'})\n  {tool.description}")
+            print("  schema: " + _json.dumps(tool.schema, ensure_ascii=False)[:800])
+            if tool.flagged:
+                print("  ⚠ the definition contains instruction-like wording (possible tool poisoning)")
+            if tool.problem:
+                print(f"Error: unusable definition: {tool.problem}", file=sys.stderr)
+                return 2
+            if not args.yes:
+                try:
+                    if input(f"Allow in mode {mode}? [y/N] ").strip().lower() not in {"o", "oui", "y", "yes"}:
+                        print("Nothing changed.")
+                        return 1
+                except EOFError:
+                    return 1
+            try:
+                reg.grants.allow(server, tool.name, tool.fingerprint, mode, tool.trusted)
+            except GrantError as e:
+                print(f"Error: {e}", file=sys.stderr)
+                return 2
+            audit.write("mcp_allow", server=server, tool=tool.name, mode=mode, fp=tool.fingerprint[:16])
+            print(f"Allowed ({mode}), pinned to definition {tool.fingerprint[:12]}.")
+            return 0
+        if args.mcp_cmd == "call":
+            try:
+                call_args = _json.loads(args.args) if args.args else {}
+            except _json.JSONDecodeError as e:
+                print(f"Error: --args is not valid JSON ({e})", file=sys.stderr)
+                return 2
+            reg.discover(server)
+            out = reg.call(tool.agent_name, call_args, lambda t, a: _interactive_mcp_approver(t, a, reg.tainted))
+            print(f"[{out.decision}{' — ' + out.reason if out.reason else ''}, {out.duration_s:.2f} s]")
+            print(out.output)
+            return 0 if out.decision == "allowed" else 1
+    except McpError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 2
+    finally:
+        reg.close()
+    return 2
 
 
 def cmd_changes(args: argparse.Namespace) -> int:
@@ -604,6 +757,24 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("--edit", action="store_true", help="edit mode: proposes writes, each one approved by you")
     ag.add_argument("--no-memory", action="store_true", help="do not use the project's persistent memory")
     ag.add_argument("--commands", action="store_true", help="with --edit: allow run_command (sandbox, approval when risky)")
+    ag.add_argument("--mcp", action="append", metavar="SERVER", help="attach an MCP server from config/mcp.toml (repeatable)")
+    mc = sub.add_parser("mcp", help="MCP servers and tool permissions (list | tools | allow | revoke | call)")
+    msub2 = mc.add_subparsers(dest="mcp_cmd", required=True)
+    msub2.add_parser("list", help="configured servers and recorded decisions")
+    mt = msub2.add_parser("tools", help="start a server and list its tools with their permission state")
+    mt.add_argument("server")
+    ma = msub2.add_parser("allow", help="allow a tool (pinned to its current definition)")
+    ma.add_argument("server")
+    ma.add_argument("tool")
+    ma.add_argument("--auto", action="store_true", help="no approval per call (trusted servers only)")
+    ma.add_argument("--yes", action="store_true")
+    mr = msub2.add_parser("revoke", help="revoke a tool, or every tool of a server")
+    mr.add_argument("server")
+    mr.add_argument("tool", nargs="?")
+    mcl = msub2.add_parser("call", help="call a tool directly (same checks as the agent)")
+    mcl.add_argument("server")
+    mcl.add_argument("tool")
+    mcl.add_argument("--args", help="arguments as a JSON object")
     ix = sub.add_parser("index", help="local RAG index of the project (build | update | status | clear)")
     isub = ix.add_subparsers(dest="index_cmd", required=True)
     ixws = argparse.ArgumentParser(add_help=False)
@@ -732,7 +903,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     handler = {"check": cmd_check, "models": cmd_models, "chat": cmd_chat, "bench": cmd_bench, "profiles": cmd_profiles, "agent": cmd_agent, "changes": cmd_changes, "fix": cmd_fix, "memory": cmd_memory, "index": cmd_index,
-               "search": cmd_search, "ask": cmd_ask}[args.cmd]
+               "search": cmd_search, "ask": cmd_ask, "mcp": cmd_mcp}[args.cmd]
     try:
         return handler(args)
     except LMStudioError as e:

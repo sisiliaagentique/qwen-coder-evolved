@@ -89,6 +89,8 @@ class EditAgent(ReadOnlyAgent):
         memory: Any = None,
         memory_approver: Any = None,
         rag: Any = None,
+        mcp: Any = None,
+        mcp_approver: Any = None,
     ) -> None:
         self.custom_prompt = system_prompt
         self.require_change = require_change  # task that requires a change (fix mode)
@@ -107,10 +109,11 @@ class EditAgent(ReadOnlyAgent):
         self._failed_paths: set[str] = set()
         super().__init__(client, workspace, approver=None, on_event=on_event, audit=audit, temperature=temperature,
                          seed=seed, max_tokens=max_tokens, max_consecutive_errors=max_consecutive_errors,
-                         memory=memory, memory_approver=memory_approver, rag=rag)
+                         memory=memory, memory_approver=memory_approver, rag=rag, mcp=mcp, mcp_approver=mcp_approver)
 
     def _build_tools(self) -> dict[str, Tool]:
-        tools = {**make_tools(self.ws), **self.writer.tools(), **self._memory_tools(), **self._rag_tools()}
+        tools = {**make_tools(self.ws), **self.writer.tools(), **self._memory_tools(), **self._rag_tools(),
+                 **self._mcp_tools()}
         if self.executor is not None:
             tools["run_command"] = Tool(
                 "run_command", "Runs ONE command (no shell: no pipe, no redirection, no &&) at the project root "

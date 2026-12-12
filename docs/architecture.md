@@ -110,6 +110,19 @@ Note for the graphical interface: [`ui-integration.md`](ui-integration.md).
   `memory_search` and `remember` tools (approval required, secrets refused before approval), retry if
   the user asks to remember something without a `remember` call, retry then warning if an `#id` citation does not exist.
 
+## 3.7 MCP client (step 9)
+- `src/qce/mcp/client.py`: stdio JSON-RPC 2.0, standard library only; protocol 2025-06-18 (2025-03-26 and 2024-11-05
+  accepted); no client capability declared, so requests from the server (sampling, roots, elicitation) are refused.
+  Server started without a shell, minimal environment, `sandbox-exec` by default (no network, no reading of `/Users`,
+  `/private/tmp`, `/private/var/folders`, `/Volumes` except the configured `read_paths`, writes in a scratch folder).
+- `src/qce/mcp/config.py`: `config/mcp.toml`; trust `trusted` | `third-party`; a third-party server cannot leave the
+  sandbox; literal `env` only.
+- `src/qce/mcp/grants.py`: off / ask / auto per tool in `data/mcp/grants.json`, pinned to a SHA-256 of the definition.
+- `src/qce/mcp/registry.py`: tools exposed as `mcp_<server>_<tool>` (single underscores: the 7B model rewrites
+  double ones), at most 8; per call: current permission, definition check, schema validation (`schema.py`), outbound
+  guard (secrets, sensitive paths, approval for random-looking strings), approval, timeout, truncated and neutralized
+  result marked as external data; after a result with instruction-like wording, every later call needs approval.
+
 ## 4. Sandbox and rollback
 - **Repository**: `~/Developer/qwen-coder-evolved/`. The model stays in `~/.lmstudio/models/`, read-only for the project.
 - **Agent workspace**: `workspace/` (ignored by Git), the only folder the agent may write to from step 5 on.

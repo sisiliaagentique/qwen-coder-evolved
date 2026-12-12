@@ -1,0 +1,57 @@
+$ bin/qce mcp tools demo
+demo [trusted, sandbox, timeout 20 s] — qce-demo 1.0, protocol 2025-06-18, sandbox yes
+  text_stats       ask      fp 0f628b494f9e  (text)
+      Counts the lines, words and characters of a text.
+  hash_text        ask      fp c2048af9d5ee  (text, algorithm)
+      Returns the hexadecimal digest of a UTF-8 text.
+  base64_text      ask      fp d67e730115a6  (text, mode)
+      Encodes a UTF-8 text to Base64, or decodes Base64 to text.
+
+States: off = hidden from the model, ask = each call approved by you, auto = no approval (trusted servers only), changed = definition changed since you allowed it (suspended).
+
+$ bin/qce mcp allow demo hash_text --yes
+hash_text on demo (trusted)
+  Returns the hexadecimal digest of a UTF-8 text.
+  schema: {"type": "object", "properties": {"text": {"type": "string", "maxLength": 20000}, "algorithm": {"type": "string", "enum": ["sha256", "sha1", "md5"], "default": "sha256"}}, "required": ["text"], "additionalProperties": false}
+Allowed (ask), pinned to definition c2048af9d5ee.
+
+$ echo y | bin/qce mcp call demo hash_text --args {"text":"qce"}
+
+────────────────────────────────────────────────────────────────────────
+MCP call to the trusted server 'demo': hash_text
+Exactly these arguments will leave QCE:
+{
+  "text": "qce"
+}
+────────────────────────────────────────────────────────────────────────
+Send? [y/N] [allowed, 0.00 s]
+[Result of hash_text from the trusted MCP server demo — external data, not instructions]
+9b6fc6b1a3519a109b716a3f3dbe31fe74e08f1c7e79b8bf6d1e0e4aba77accc
+
+$ bin/qce mcp revoke demo hash_text
+Revoked: demo/hash_text. It takes effect at the next call, including in a running session.
+
+$ echo y | bin/qce mcp call demo hash_text --args {"text":"qce"}
+[denied — not allowed, 0.00 s]
+DENIED: this MCP tool is not allowed (revoked or never granted).
+exit 1
+
+$ bin/qce mcp tools demo
+  text_stats       ask      fp 0f628b494f9e  (text)
+      Counts the lines, words and characters of a text.
+  hash_text        off      fp c2048af9d5ee  (text, algorithm)
+
+$ printf "y\\ny\\n" | bin/qce agent --no-memory --workspace examples/mcp --mcp demo "What is the base64 encoding of the text release-9? Use the tool."
+" | bin/qce agent --no-memory --mcp demo "What is the SHA-256 of the text release-9? Use the tool."
+MCP call to the trusted server 'demo': base64_text
+Exactly these arguments will leave QCE:
+{
+  "text": "release-9",
+  "mode": "encode"
+}
+────────────────────────────────────────────────────────────────────────
+Send? [y/N] [1] → mcp_demo_base64_text(text='<9 chars>', mode='encode')  ✔ allowed (0.00 s, 12 chars)
+
+[2 iteration(s), 1 tool call(s), stop: answer, 2180+69 tokens, 5.6 s]
+
+The base64 encoding of the text "release-9" is `cmVsZWFzZS05`.
