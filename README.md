@@ -26,7 +26,7 @@ The roadmap moves from layers around the model to changes to the model itself:
    in a sandbox and fixes bugs (4/4 demo projects brought to passing tests in one cycle, though
    one fix hid a regression, which is why every diff still needs human review).
 4. **Give the model context**: per-project persistent memory, then local RAG over the codebase
-   (in progress).
+   (14 % → 70 % on 37 questions about 7 real repositories).
 5. **Adapt the model itself**: small LoRA adapters and distillation — always as separate adapters
    that can be switched off, evaluated on both coding gains and preserved abliterated behavior. A
    first self-distillation trial (2026-12) gave no measurable gain on HumanEval, so no adapter is
@@ -43,7 +43,7 @@ figures above come from [`PROGRESS.md`](PROGRESS.md) and the reports in `reports
 > Integrity is checked with a SHA-256 hash (`config/model.lock.json`).
 
 ## Status
-The engine includes local chat, file tools, controlled commands and per-project persistent memory (steps 1 to 7). Local RAG over code (step 8) is in progress: code and tests are in place, not yet validated. The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
+The engine includes local chat, file tools, controlled commands, per-project persistent memory and local RAG over code with `path:line` citations (steps 1 to 8; on 37 questions over 7 real repositories, accuracy goes from 14 % closed book to 70 % with RAG). The macOS desktop app offers chat, project browsing and editing with human approval. Its interface is in English. The step-by-step report is in [`PROGRESS.md`](PROGRESS.md).
 
 ## macOS desktop app
 

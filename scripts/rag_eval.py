@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 8 evaluation: RAG over 3 large local repositories (Python, C, JavaScript), with/without RAG.
+"""Step 8 evaluation: RAG over 7 local repositories (Python, C, JavaScript, Rust, TypeScript, Luau, Bash), with/without RAG.
 
 - Retrieval (no model): recall@5 and MRR of the reference file, lexical / vector / hybrid /
   hybrid + reranking modes.
@@ -32,10 +32,18 @@ from qce.rag import RagIndex, ask  # noqa: E402
 
 STDLIB_EXCLUDE = ["test/*", "idlelib/*", "site-packages/*", "tkinter/*", "turtledemo/*", "ensurepip/*", "lib2to3/*",
                   "__phello__/*", "pydoc_data/*", "config-*"]
+CARGO_SRC = Path.home() / ".cargo/registry/src/index.crates.io-1949cf8c6b5b557f"
+# The first 3 corpora and their 21 questions are kept unchanged for comparability (2026-11-10 → 2026-12-09).
+# The next 4 (added at the close of step 8) diversify the languages: Rust, TypeScript, Luau + Rust, Bash.
+# All are local, already on this Mac (nothing downloaded); a missing corpus is skipped and reported.
 CORPORA = {
     "python-stdlib": (Path(sysconfig.get_paths()["stdlib"]), STDLIB_EXCLUDE),
     "c-headers": (Path(sysconfig.get_paths()["include"]), []),
     "npm-js": (Path("/opt/homebrew/lib/node_modules/npm/lib"), []),
+    "rust-tokio": (CARGO_SRC / "tokio-1.54.1/src", ["tests"]),
+    "ts-zod": (Path("/opt/homebrew/lib/node_modules/rea-agents/node_modules/zod/src"), ["tests", "locales", "v3"]),
+    "luau-rust-roblox-mcp": (Path.home() / "studio-rust-mcp-server", ["target", "*.png"]),
+    "bash-git": (Path("/opt/homebrew/opt/git/etc/bash_completion.d").resolve(), []),
 }
 
 # (corpus, id, question, reference file, patterns expected in the answer, proof in the file)
@@ -86,6 +94,49 @@ QUESTIONS: list[tuple[str, str, str, str, list[str], str]] = [
      "(maxLogsPerFile)?", "utils/log-file.js", [r"50[_\s,.]?000"], r"maxLogsPerFile = 50_000"),
     ("npm-js", "js-doctor-params", "Which parameters (static params) does the npm doctor command accept?", "commands/doctor.js",
      [r"registry"], r"static params = \['registry'\]"),
+    # --- added at the close of step 8: Rust, TypeScript, Luau, Bash
+    ("rust-tokio", "rs-blocking-threads", "In tokio's runtime Builder, what is the default maximum number of threads of "
+     "the blocking pool (max_blocking_threads)?", "runtime/builder.rs", [r"\b512\b"], r"max_blocking_threads: 512"),
+    ("rust-tokio", "rs-keep-alive", "In tokio, how long is an idle thread of the blocking pool kept alive by default "
+     "(KEEP_ALIVE)?", "runtime/blocking/pool.rs", [r"\b10\b"], r"const KEEP_ALIVE: Duration = Duration::from_secs\(10\)"),
+    ("rust-tokio", "rs-local-queue", "What is the capacity of the local run queue of a worker in tokio's multi-thread "
+     "scheduler (LOCAL_QUEUE_CAPACITY, outside loom tests)?", "runtime/scheduler/multi_thread/queue.rs",
+     [r"\b256\b"], r"const LOCAL_QUEUE_CAPACITY: usize = 256"),
+    ("rust-tokio", "rs-io-bufsize", "What is the maximum buffer size (DEFAULT_MAX_BUF_SIZE) tokio uses for blocking I/O "
+     "operations such as file reads?", "io/blocking.rs", [r"2\s*\*\s*1024\s*\*\s*1024|2097152|2\s*(?:Mi|M)[oB]"],
+     r"DEFAULT_MAX_BUF_SIZE: usize = 2 \* 1024 \* 1024"),
+    ("ts-zod", "ts-version", "In the zod v4 core sources, what version (major, minor, patch) is declared?",
+     "v4/core/versions.ts", [r"4\.4\.3|major\W+4\W+minor\W+4\W+patch\W+3"], r"major: 4,\s*minor: 4,\s*patch: 3"),
+    ("ts-zod", "ts-async-error", "What exact error message does zod v4 raise when a Promise is encountered during a "
+     "synchronous parse?", "v4/core/core.ts", [r"Encountered Promise during synchronous parse"],
+     r"Encountered Promise during synchronous parse"),
+    ("ts-zod", "ts-e164", "In zod v4, how many digits after the country code's first digit does the E.164 phone number "
+     "regex accept?", "v4/core/regexes.ts", [r"\{6,14\}|6\s*(?:to|and|-)\s*14"], r"e164: RegExp = /\^\\\+\[1-9\]\\d\{6,14\}\$/"),
+    ("ts-zod", "ts-cycles", "In zod v4's toJSONSchema, what is the default value of the `cycles` option?",
+     "v4/core/to-json-schema.ts", [r"(?<![A-Za-z])ref(?![A-Za-z])"], r'cycles: params\?\.cycles \?\? "ref"'),
+    ("luau-rust-roblox-mcp", "lu-endpoints", "In the Roblox Studio MCP plugin (Luau), which endpoints does the plugin "
+     "use to receive requests and send responses?", "plugin/src/Main.server.luau", [r"(?<![\w/])/request\b", r"(?<![\w/])/response\b"],
+     r'local RECEIVE_ENDPOINT = "/request"'),
+    ("luau-rust-roblox-mcp", "lu-insert-limits", "In the plugin's InsertModel tool, what are INSERT_MAX_SEARCH_DEPTH and "
+     "INSERT_MAX_DISTANCE_AWAY?", "plugin/src/Tools/InsertModel.luau", [r"\b2048\b", r"\b20\b"],
+     r"local INSERT_MAX_SEARCH_DEPTH = 2048"),
+    ("luau-rust-roblox-mcp", "lu-console-max", "At most how many characters of console output does the plugin's "
+     "console output tool return (DEBUG_TOOL_MAX_OUTPUT)?", "plugin/src/Utils/ConsoleOutput.luau",
+     [r"10[_\s,.]?000"], r"local DEBUG_TOOL_MAX_OUTPUT = 10000"),
+    ("luau-rust-roblox-mcp", "lu-test-script", "What name does the RunScriptInPlayMode tool give to the test script it "
+     "creates?", "plugin/src/Tools/RunScriptInPlayMode.luau", [r"AssistantTestScript"],
+     r'local TEST_SCRIPT_NAME = "AssistantTestScript"'),
+    ("luau-rust-roblox-mcp", "rs-long-poll", "In the Rust MCP server, how long does a long poll from the Studio plugin "
+     "last (LONG_POLL_DURATION)?", "src/rbx_studio_server.rs", [r"\b15\b"],
+     r"const LONG_POLL_DURATION: Duration = Duration::from_secs\(15\)"),
+    ("bash-git", "sh-date-formats", "Which values does git's Bash completion offer for --date (__git_log_date_formats)? "
+     "Give the list.", "git-completion.bash", [r"iso8601-strict", r"rfc2822", r"\bhuman\b"],
+     r'__git_log_date_formats="relative iso8601 iso8601-strict rfc2822'),
+    ("bash-git", "sh-show-all", "Which environment variable makes git's Bash completion suggest all options, including "
+     "the ones typically hidden (such as --allow-empty for git commit)?", "git-completion.bash",
+     [r"GIT_COMPLETION_SHOW_ALL(?!_)"], r"#   GIT_COMPLETION_SHOW_ALL\n"),
+    ("bash-git", "sh-ps1-format", "In git-prompt.sh, what is the default printf format __git_ps1 uses to show the "
+     "branch?", "git-prompt.sh", [r"\(%s\)"], r"local printf_format=' \(%s\)'"),
 ]
 
 
@@ -109,7 +160,12 @@ def main() -> int:
     started = dt.datetime.now().astimezone()
     indexes: dict[str, RagIndex] = {}
     corpus_stats: dict[str, Any] = {}
+    missing = [name for name, (path, _) in CORPORA.items() if not path.is_dir()]
+    for name in missing:
+        print(f"Corpus {name} missing on this machine ({CORPORA[name][0]}): skipped", flush=True)
     for name, (path, exclude) in CORPORA.items():
+        if name in missing:
+            continue
         idx = RagIndex(Workspace(path), embedder=client.embed, exclude=exclude)
         st = idx.stats()
         if st["chunks"] == 0 or st["vectors"] < st["chunks"]:
@@ -123,6 +179,8 @@ def main() -> int:
 
     rows: list[dict[str, Any]] = []
     for corpus, qid, q, gold, must, proof in QUESTIONS:
+        if corpus in missing:
+            continue
         root, _ = CORPORA[corpus]
         valid = (root / gold).is_file() and bool(re.search(proof, (root / gold).read_text(errors="replace")))
         row: dict[str, Any] = {"corpus": corpus, "id": qid, "question": q, "gold": gold, "valid": valid, "retrieval": {}}
@@ -160,7 +218,7 @@ def main() -> int:
         summary["rag_cites_gold"] = round(sum(r["rag"]["cites_gold"] for r in ans) / len(ans), 3)
         summary["rag_answers_with_invalid_citation"] = sum(bool(r["rag"]["invalid_citations"]) for r in ans)
         summary["rag_answers_with_valid_citation"] = sum(bool(r["rag"]["citations"]) for r in ans)
-        for c in CORPORA:
+        for c in indexes:
             cr = [r for r in ans if r["corpus"] == c]
             summary["by_corpus"][c] = {"n": len(cr), "closed": sum(r["closed"]["correct"] for r in cr),
                                        "rag": sum(r["rag"]["correct"] for r in cr),
@@ -168,11 +226,11 @@ def main() -> int:
     out = ROOT / "reports" / "rag"
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{started:%Y%m%d-%H%M%S}-rag-eval"
-    meta = {"started_at": started.isoformat(), "model": info.key, "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    meta = {"started_at": started.isoformat(), "model": info.label, "embedding_model": "text-embedding-nomic-embed-text-v1.5",
             "context": info.loaded_context_length, "k": 6, "temperature": 0, "seed": 1, "corpora": corpus_stats}
     stem.with_suffix(".json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows}, indent=2, ensure_ascii=False) + "\n")
     md = [f"# Step 8 — RAG evaluation — {started:%Y-%m-%d %H:%M}", "",
-          f"Model `{info.key}` (context {info.loaded_context_length}), embeddings nomic-embed-text-v1.5, temperature 0.", "",
+          f"Model `{info.label}` (context {info.loaded_context_length}), embeddings nomic-embed-text-v1.5, temperature 0.", "",
           "## Corpora (real local repositories)", "", "| Corpus | Files | Lines | Chunks |", "|---|---|---|---|"]
     md += [f"| {c} | {v['files']} | {v['lines']} | {v['chunks']} |" for c, v in corpus_stats.items()]
     md += ["", f"## Retrieval ({len(valid_rows)} valid questions) — is the right file in the top 5?", "",

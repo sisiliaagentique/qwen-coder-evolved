@@ -370,9 +370,66 @@ Next step: Step 8 — documentation and codebase RAG (local indexing, path:line 
 **Awaiting explicit approval before continuing.**
 
 ## Step 8 — Documentation and codebase RAG
-Status: IN PROGRESS (code and tests committed for publication, validation and report to come).
-Files: `src/qce/rag/` (chunker, index, sourced answers, anti-injection safeguards), `scripts/rag_eval.py`, `tests/test_rag.py`, `reports/rag/`.
-Tests: 17 RAG tests passing, full suite 169 tests passing offline (29 skipped: macOS sandbox and a real LM Studio required).
+Status: DONE (awaiting validation)
+Goal: local indexing of code and documentation, answers with `path:line` citations, safeguards against instructions
+hidden in indexed content, measured comparison with and without RAG on real repositories.
+
+Files: `src/qce/rag/` (chunker, index, sourced answers, anti-injection safeguards), `scripts/rag_eval.py`,
+`tests/test_rag.py`, `reports/rag/`. Closing the step (2026-12-12): 4 corpora and 16 questions added to
+`scripts/rag_eval.py` to diversify the languages; the first 3 corpora and their 21 questions are unchanged.
+
+What was built:
+- **Local index** (`data/rag/<fingerprint>.sqlite`, outside the workspace, ignored by Git): code-aware chunks cut at
+  top-level definitions (regex per extension, small blocks merged, long ones split into overlapping windows), each
+  with path, lines and symbol; lexical (FTS5/BM25), vector (nomic-embed-text-v1.5 through LM Studio), hybrid (RRF)
+  search; the optional identifier reranking is off by default.
+- **Sourced answers**: numbered excerpts with line numbers; the answer must cite `path:line`; every citation is
+  checked against the index and an invalid one is reported.
+- **Safeguards**: secrets masked and special tokens neutralized **before** storage; sensitive files, symlinks,
+  binaries and `.gitignore`d paths are not indexed; a passage with instruction-like wording (EN/FR) is flagged to the
+  model as data not to follow.
+- **Evaluation on 7 real local repositories, nothing downloaded**: Python stdlib, CPython C headers, an npm CLI (JS),
+  tokio (Rust), zod (TypeScript), the Roblox Studio MCP server (Luau + Rust), git's Bash completion and prompt.
+  Each question is checked before the run: the reference file exists and contains the expected proof (37/37 valid).
+
+Actual results (`reports/rag/20261212-024208-rag-eval.md`, temperature 0, context 4096):
+- **Retrieval**, right file in the top 5: lexical 92 %, vector 97 %, hybrid 95 %, hybrid + rerank 95 % (MRR 0.85).
+- **Answers: closed book 14 % → with RAG 70 %** (5/37 → 26/37); RAG answers citing the right file 62 %; **0 invalid
+  citations**.
+- The original 21 questions reproduce the 2026-12-09 run exactly: 10 % → 86 % (2/21 → 18/21).
+- The 16 new questions: **closed book 3/16 → RAG 8/16**. Per corpus: tokio 3 → 3, zod 0 → 1, Roblox MCP 0 → 2, git Bash 0 → 2.
+  14/16 have the right file in the top 5.
+
+Where RAG fails (new questions, read in the answers):
+- **The right file is found but the answer says "not stated"** (`rs-blocking-threads`, `sh-ps1-format`, `ts-cycles`):
+  the excerpt shown is the function's documentation, not the line that sets the default. `rs-blocking-threads` is
+  even right closed book (512) and wrong with RAG: an excerpt without the value makes the model give up its prior.
+- **One indirection not followed**: `lu-test-script` answers the constant's name (`TEST_SCRIPT_NAME`), not its value.
+- **Partial answer**: `ts-e164` gives the upper bound (14) but not the lower bound (6).
+- **Citation without content**: `rs-long-poll` answers only `src/rbx_studio_server.rs:23`.
+- **Retrieval misses** (2): `ts-async-error` and `lu-endpoints`; zod and the plugin use generic names that the
+  question does not contain.
+
+Problems found and fixed:
+- The Bash corpus is a Homebrew symlink and the index (rightly) does not follow symlinks → the corpus points at the
+  resolved path.
+- Two graders too loose, found by reading answers: `ts-cycles` (`ref` matched "reference", fixed before the run) and
+  `lu-endpoints` (`/request` matched an invented `/api/v1/requests` closed book). The second was fixed after a
+  first run and everything was rerun; the only change is that question's closed-book result (first run: 16 % → 70 %).
+
+Tests: 17 RAG tests; full suite **191 tests, 190 OK with `QCE_LIVE=1`** (4 skipped: the training tests need the
+`.venv`, where they pass). The one live failure, `test_live.test_05_tool_calls_structured` (LM Studio returns
+`finish=stop` instead of `tool_calls`), already fails at commit 368dc0f: it is LM Studio 0.4.30 rendering tools as
+text (see the maintenance section; the agent recovers these calls); the test is not updated here.
+
+Risks and limitations:
+- 37 questions are few; per-corpus figures (3 to 9 questions) are indicative only.
+- Questions ask for exact constants: they measure retrieval and faithful reading, not understanding of architecture.
+- The model sometimes cites the right file without giving the value, or says "not stated" when the value sits just
+  outside the excerpt. Larger excerpts are limited by the 4096-token context.
+- An answer can be correct without citing the reference (it cites another file showing the same value), and vice versa.
+
+Next step: per the roadmap, step 9. **Awaiting explicit approval before continuing.**
 
 ## Maintenance — agent reliability on LM Studio 0.4.30 (branch `english`, 2026-12-09 → 2026-12-11)
 Not a roadmap step: repairs after the LM Studio update; step 8 is unchanged.

@@ -1,0 +1,3081 @@
+{
+  "meta": {
+    "started_at": "2026-12-12T02:42:08.009559+01:00",
+    "model": "qwen2.5-coder-7b-instruct-abliterated",
+    "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    "context": 4096,
+    "k": 6,
+    "temperature": 0,
+    "seed": 1,
+    "corpora": {
+      "python-stdlib": {
+        "files": 608,
+        "chunks": 11839,
+        "lines": 298240,
+        "languages": {
+          "python": 11459,
+          "javascript": 112,
+          "json": 97,
+          "css": 94,
+          "html": 53,
+          "text": 13,
+          "rst": 11
+        }
+      },
+      "c-headers": {
+        "files": 297,
+        "chunks": 3034,
+        "lines": 68264,
+        "languages": {
+          "c": 3034
+        }
+      },
+      "npm-js": {
+        "files": 138,
+        "chunks": 662,
+        "lines": 17452,
+        "languages": {
+          "javascript": 660,
+          "bash": 2
+        }
+      },
+      "rust-tokio": {
+        "files": 350,
+        "chunks": 3861,
+        "lines": 103388,
+        "languages": {
+          "rust": 3861
+        }
+      },
+      "ts-zod": {
+        "files": 40,
+        "chunks": 792,
+        "lines": 17965,
+        "languages": {
+          "typescript": 792
+        }
+      },
+      "luau-rust-roblox-mcp": {
+        "files": 56,
+        "chunks": 198,
+        "lines": 3874,
+        "languages": {
+          "luau": 90,
+          "rust": 74,
+          "markdown": 20,
+          "toml": 8,
+          "bash": 4,
+          "json": 2
+        }
+      },
+      "bash-git": {
+        "files": 2,
+        "chunks": 152,
+        "lines": 4699,
+        "languages": {
+          "bash": 152
+        }
+      }
+    }
+  },
+  "summary": {
+    "questions": 37,
+    "valid": 37,
+    "retrieval": {
+      "lexical": {
+        "recall@5": 0.919,
+        "mrr": 0.854,
+        "ms_mean": 15
+      },
+      "vector": {
+        "recall@5": 0.973,
+        "mrr": 0.836,
+        "ms_mean": 152
+      },
+      "hybrid": {
+        "recall@5": 0.946,
+        "mrr": 0.852,
+        "ms_mean": 142
+      },
+      "hybrid+rerank": {
+        "recall@5": 0.946,
+        "mrr": 0.852,
+        "ms_mean": 141
+      }
+    },
+    "by_corpus": {
+      "python-stdlib": {
+        "n": 9,
+        "closed": 2,
+        "rag": 7,
+        "hybrid+rerank@5": 9
+      },
+      "c-headers": {
+        "n": 6,
+        "closed": 0,
+        "rag": 5,
+        "hybrid+rerank@5": 6
+      },
+      "npm-js": {
+        "n": 6,
+        "closed": 0,
+        "rag": 6,
+        "hybrid+rerank@5": 6
+      },
+      "rust-tokio": {
+        "n": 4,
+        "closed": 3,
+        "rag": 3,
+        "hybrid+rerank@5": 4
+      },
+      "ts-zod": {
+        "n": 4,
+        "closed": 0,
+        "rag": 1,
+        "hybrid+rerank@5": 3
+      },
+      "luau-rust-roblox-mcp": {
+        "n": 5,
+        "closed": 0,
+        "rag": 2,
+        "hybrid+rerank@5": 4
+      },
+      "bash-git": {
+        "n": 3,
+        "closed": 0,
+        "rag": 2,
+        "hybrid+rerank@5": 3
+      }
+    },
+    "closed_book_accuracy": 0.135,
+    "rag_accuracy": 0.703,
+    "rag_cites_gold": 0.622,
+    "rag_answers_with_invalid_citation": 0,
+    "rag_answers_with_valid_citation": 24
+  },
+  "rows": [
+    {
+      "corpus": "python-stdlib",
+      "id": "py-http-maxline",
+      "question": "In the HTTP client of the Python standard library (http.client), what are the maximum line length (_MAXLINE) and the maximum number of headers (_MAXHEADERS)?",
+      "gold": "http/client.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "email/policy.py:228-239",
+            "imaplib.py:35-72",
+            "http/client.py:83-122",
+            "http/client.py:224-243",
+            "http/server.py:386-419"
+          ],
+          "ms": 28
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "email/policy.py:228-239",
+            "imaplib.py:35-72",
+            "http/client.py:83-122",
+            "http/client.py:224-243",
+            "email/header.py:320-340"
+          ],
+          "ms": 416
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "email/policy.py:228-239",
+            "imaplib.py:35-72",
+            "http/client.py:83-122",
+            "http/client.py:224-243",
+            "http/server.py:386-419"
+          ],
+          "ms": 375
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "email/policy.py:228-239",
+            "imaplib.py:35-72",
+            "http/client.py:83-122",
+            "http/client.py:224-243",
+            "http/server.py:386-419"
+          ],
+          "ms": 380
+        }
+      },
+      "closed": {
+        "answer": "The maximum line length in the Python standard library's http.client module is 8190 bytes, and the maximum number of headers is 64.",
+        "correct": false,
+        "s": 2.3
+      },
+      "rag": {
+        "answer": "http/client.py:111 `_MAXLINE = 65536`\nhttp/client.py:112 `_MAXHEADERS = 100`",
+        "correct": true,
+        "citations": [
+          "http/client.py:111",
+          "http/client.py:112"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "email/policy.py:228-239",
+          "imaplib.py:35-72",
+          "http/client.py:83-122",
+          "http/client.py:224-243",
+          "http/server.py:386-419"
+        ],
+        "s": 2.5,
+        "prompt_tokens": 2102
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-tar-record",
+      "question": "In the tarfile module, what are the values of BLOCKSIZE and RECORDSIZE?",
+      "gold": "tarfile.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:56-84",
+            "tarfile.py:2173-2208",
+            "tarfile.py:1412-1446",
+            "hmac.py:108-140",
+            "socket.py:426-462"
+          ],
+          "ms": 27
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:56-84",
+            "tarfile.py:1736-1775",
+            "tarfile.py:2434-2468"
+          ],
+          "ms": 352
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:56-84",
+            "tarfile.py:2434-2468",
+            "tarfile.py:1736-1775",
+            "hmac.py:108-140",
+            "socket.py:426-462"
+          ],
+          "ms": 359
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "tarfile.py:56-84",
+            "tarfile.py:2173-2208",
+            "tarfile.py:2434-2468",
+            "hmac.py:108-140",
+            "socket.py:426-462"
+          ],
+          "ms": 363
+        }
+      },
+      "closed": {
+        "answer": "BLOCKSIZE is 512 bytes, and RECORDSIZE is also 512 bytes in the tarfile module.",
+        "correct": false,
+        "s": 1.5
+      },
+      "rag": {
+        "answer": "BLOCKSIZE is 512 bytes, found in `tarfile.py:76`.\n\nRECORDSIZE is 1024 bytes (BLOCKSIZE * 2), found in `tarfile.py:77`.",
+        "correct": false,
+        "citations": [
+          "tarfile.py:76",
+          "tarfile.py:77"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "tarfile.py:56-84",
+          "tarfile.py:2434-2468",
+          "tarfile.py:1736-1775",
+          "hmac.py:108-140"
+        ],
+        "s": 3.0,
+        "prompt_tokens": 2026
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-lru-maxsize",
+      "question": "What is the default maximum size of the functools.lru_cache cache?",
+      "gold": "functools.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "functools.py:555-587",
+            "importlib/metadata/_functools.py:42-81",
+            "typing.py:395-425",
+            "functools.py:747-755",
+            "zoneinfo/_zoneinfo.py:1-29"
+          ],
+          "ms": 23
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "functools.py:555-587",
+            "functools.py:582-603",
+            "functools.py:604-640",
+            "importlib/metadata/_functools.py:42-81",
+            "fnmatch.py:42-52"
+          ],
+          "ms": 349
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "functools.py:555-587",
+            "importlib/metadata/_functools.py:42-81",
+            "functools.py:747-755",
+            "typing.py:395-425",
+            "importlib/metadata/_functools.py:8-47"
+          ],
+          "ms": 357
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "functools.py:555-587",
+            "importlib/metadata/_functools.py:42-81",
+            "typing.py:395-425",
+            "importlib/metadata/_functools.py:8-47",
+            "fnmatch.py:42-52"
+          ],
+          "ms": 364
+        }
+      },
+      "closed": {
+        "answer": "The default maximum size of the `functools.lru_cache` cache is 128.",
+        "correct": true,
+        "s": 1.4
+      },
+      "rag": {
+        "answer": "The default maximum size of the `functools.lru_cache` cache is 128. This can be seen in the following excerpt:\n\n```python\ndef lru_cache(maxsize=128, typed=False):\n    \"\"\"Least-recently-used cache decorator.\n```\n\nThis line shows that if no value is provided for `maxsize`, it defaults to 128.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "functools.py:555-587",
+          "importlib/metadata/_functools.py:42-81",
+          "functools.py:747-755",
+          "typing.py:395-425",
+          "importlib/metadata/_functools.py:8-47"
+        ],
+        "s": 5.2,
+        "prompt_tokens": 1963
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-shutil-bufsize",
+      "question": "What buffer size (COPY_BUFSIZE) does the shutil module use to copy files, on Windows and on other systems?",
+      "gold": "shutil.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:338-354",
+            "_pyio.py:114-137",
+            "shutil.py:249-258",
+            "tarfile.py:22-61"
+          ],
+          "ms": 36
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:249-258",
+            "shutil.py:118-136",
+            "pathlib/_os.py:23-61",
+            "tarfile.py:234-266"
+          ],
+          "ms": 362
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:338-354",
+            "shutil.py:249-258",
+            "_pyio.py:114-137",
+            "pathlib/_os.py:23-61"
+          ],
+          "ms": 376
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "shutil.py:35-74",
+            "shutil.py:338-354",
+            "shutil.py:249-258",
+            "_pyio.py:114-137",
+            "pathlib/_os.py:23-61"
+          ],
+          "ms": 380
+        }
+      },
+      "closed": {
+        "answer": "The `shutil` module uses a buffer size of 4096 bytes (`COPY_BUFSIZE`) for copying files on both Windows and other systems.",
+        "correct": false,
+        "s": 1.9
+      },
+      "rag": {
+        "answer": "On Windows, the `COPY_BUFSIZE` is set to 1024 * 1024 bytes (1 MB). This can be seen in the following excerpt:\n\n```python\n# shutil.py:54\nCOPY_BUFSIZE = 1024 * 1024 if _WINDOWS else 256 * 1024\n```\n\nOn other systems, it is set to 256 * 1024 bytes (256 KB).",
+        "correct": true,
+        "citations": [
+          "shutil.py:54"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "shutil.py:35-74",
+          "shutil.py:338-354",
+          "shutil.py:249-258",
+          "_pyio.py:114-137",
+          "pathlib/_os.py:23-61"
+        ],
+        "s": 6.4,
+        "prompt_tokens": 2055
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-asyncio-run",
+      "question": "What exact error message does asyncio.run() raise when it is called from an event loop that is already running?",
+      "gold": "asyncio/runners.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:21-60",
+            "asyncio/events.py:254-293",
+            "asyncio/base_events.py:718-757",
+            "asyncio/base_events.py:626-660"
+          ],
+          "ms": 35
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:89-123",
+            "asyncio/base_events.py:626-660",
+            "asyncio/tasks.py:335-361",
+            "asyncio/proactor_events.py:821-849"
+          ],
+          "ms": 364
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/base_events.py:626-660",
+            "asyncio/runners.py:89-123",
+            "asyncio/proactor_events.py:821-849",
+            "asyncio/events.py:254-293"
+          ],
+          "ms": 352
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/runners.py:170-207",
+            "asyncio/runners.py:21-60",
+            "asyncio/runners.py:208-226",
+            "asyncio/base_events.py:626-660",
+            "asyncio/proactor_events.py:821-849"
+          ],
+          "ms": 368
+        }
+      },
+      "closed": {
+        "answer": "`asyncio.RunError: Event loop is already running`",
+        "correct": false,
+        "s": 0.9
+      },
+      "rag": {
+        "answer": "The error message raised by `asyncio.run()` when it is called from an event loop that is already running is:\n\n```\nRuntimeError: asyncio.run() cannot be called from a running event loop\n```\n\nThis can be found in the following excerpt:\n\n[S1] asyncio/runners.py:201",
+        "correct": true,
+        "citations": [
+          "asyncio/runners.py:201"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "asyncio/runners.py:170-207",
+          "asyncio/base_events.py:626-660",
+          "asyncio/runners.py:89-123",
+          "asyncio/proactor_events.py:821-849"
+        ],
+        "s": 4.1,
+        "prompt_tokens": 1856
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-logging-basic",
+      "question": "What is the value of the BASIC_FORMAT constant of the logging module?",
+      "gold": "logging/__init__.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:508-550",
+            "logging/__init__.py:27-64",
+            "annotationlib.py:623-643",
+            "inspect.py:2227-2256",
+            "_pyrepl/terminfo.py:471-488"
+          ],
+          "ms": 30
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:508-550",
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:2053-2077",
+            "logging/handlers.py:33-50",
+            "asyncio/constants.py:1-37"
+          ],
+          "ms": 411
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:508-550",
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:570-592",
+            "annotationlib.py:623-643",
+            "inspect.py:2227-2256"
+          ],
+          "ms": 363
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "logging/__init__.py:508-550",
+            "logging/__init__.py:2017-2043",
+            "logging/__init__.py:27-64",
+            "annotationlib.py:623-643",
+            "inspect.py:2227-2256"
+          ],
+          "ms": 356
+        }
+      },
+      "closed": {
+        "answer": "The value of the BASIC_FORMAT constant in the logging module is \"%(asctime)s - %(levelname)s - %(message)s\".",
+        "correct": false,
+        "s": 1.6
+      },
+      "rag": {
+        "answer": "The value of the `BASIC_FORMAT` constant in the logging module is:\n\n```\n'%(levelname)s:%(name)s:%(message)s'\n```\n\nThis can be found in the following excerpt from `logging/__init__.py`:\n\n```python\nBASIC_FORMAT = \"%(levelname)s:%(name)s:%(message)s\"\n```\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "logging/__init__.py:508-550",
+          "logging/__init__.py:2017-2043",
+          "logging/__init__.py:570-592",
+          "annotationlib.py:623-643"
+        ],
+        "s": 4.2,
+        "prompt_tokens": 1849
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-asyncio-limit",
+      "question": "What is the default limit (_DEFAULT_LIMIT) of the buffer size of asyncio streams (StreamReader)?",
+      "gold": "asyncio/streams.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:1-25",
+            "codecs.py:425-463",
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:26-53",
+            "asyncio/subprocess.py:206-217"
+          ],
+          "ms": 33
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:1-25",
+            "codecs.py:425-463",
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:584-614",
+            "asyncio/sslproto.py:171-199"
+          ],
+          "ms": 355
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:1-25",
+            "codecs.py:425-463",
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:584-614",
+            "asyncio/sslproto.py:171-199"
+          ],
+          "ms": 362
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "asyncio/streams.py:1-25",
+            "codecs.py:425-463",
+            "asyncio/streams.py:423-462",
+            "asyncio/streams.py:584-614",
+            "codecs.py:458-485"
+          ],
+          "ms": 375
+        }
+      },
+      "closed": {
+        "answer": "The default limit for the buffer size of asyncio streams (StreamReader) is 65536 bytes.",
+        "correct": true,
+        "s": 1.4
+      },
+      "rag": {
+        "answer": "The default limit (`_DEFAULT_LIMIT`) of the buffer size in asyncio streams (StreamReader) is 64 KiB. This value is defined as:\n\n```python\n_DEFAULT_LIMIT = 2 ** 16  # 64 KiB\n```\n\nThis can be found in `asyncio/streams.py:23`.",
+        "correct": true,
+        "citations": [
+          "asyncio/streams.py:23"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "asyncio/streams.py:1-25",
+          "codecs.py:425-463",
+          "asyncio/streams.py:423-462",
+          "asyncio/streams.py:584-614"
+        ],
+        "s": 4.4,
+        "prompt_tokens": 1962
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-re-maxcache",
+      "question": "How many compiled regular expressions does the re module keep at most in its main cache (_MAXCACHE)?",
+      "gold": "re/__init__.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 4,
+          "top": [
+            "encodings/__init__.py:1-44",
+            "fnmatch.py:1-21",
+            "_sitebuiltins.py:1-12",
+            "re/__init__.py:1-34",
+            "configparser.py:629-651"
+          ],
+          "ms": 34
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 4,
+          "top": [
+            "encodings/__init__.py:1-44",
+            "re/_parser.py:1-40",
+            "re/_constants.py:1-22",
+            "re/__init__.py:1-34",
+            "re/__init__.py:364-375"
+          ],
+          "ms": 375
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "encodings/__init__.py:1-44",
+            "re/__init__.py:1-34",
+            "re/__init__.py:332-369",
+            "_strptime.py:503-512",
+            "fnmatch.py:1-21"
+          ],
+          "ms": 372
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "encodings/__init__.py:1-44",
+            "re/__init__.py:332-369",
+            "re/__init__.py:364-375",
+            "encodings/__init__.py:99-133",
+            "encodings/__init__.py:128-166"
+          ],
+          "ms": 366
+        }
+      },
+      "closed": {
+        "answer": "The `re` module in Python keeps a maximum of 100 compiled regular expressions in its main cache (`_MAXCACHE`).",
+        "correct": false,
+        "s": 1.7
+      },
+      "rag": {
+        "answer": "The re module keeps at most 500 compiled regular expressions in its main cache. This is specified by the variable `_MAXCACHE` in the file `re/__init__.py`, which can be found on line 337 of that file.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "encodings/__init__.py:1-44",
+          "re/__init__.py:1-34",
+          "re/__init__.py:332-369",
+          "_strptime.py:503-512"
+        ],
+        "s": 3.5,
+        "prompt_tokens": 1910
+      }
+    },
+    {
+      "corpus": "python-stdlib",
+      "id": "py-pickle-default",
+      "question": "What is the default pickle protocol number (DEFAULT_PROTOCOL) in this Python version?",
+      "gold": "pickle.py",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:434-463",
+            "pickletools.py:91-115",
+            "pickle.py:458-489",
+            "pickletools.py:72-96"
+          ],
+          "ms": 33
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:434-463",
+            "pickletools.py:91-115",
+            "pickle.py:458-489",
+            "pickletools.py:110-137"
+          ],
+          "ms": 369
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:434-463",
+            "pickletools.py:91-115",
+            "pickle.py:458-489",
+            "pickletools.py:72-96"
+          ],
+          "ms": 372
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pickle.py:35-70",
+            "pickle.py:458-489",
+            "shelve.py:81-120",
+            "pickle.py:434-463",
+            "pickletools.py:91-115"
+          ],
+          "ms": 369
+        }
+      },
+      "closed": {
+        "answer": "The default pickle protocol number (DEFAULT_PROTOCOL) in Python 3.8 is 4.",
+        "correct": false,
+        "s": 1.2
+      },
+      "rag": {
+        "answer": "The default pickle protocol number (DEFAULT_PROTOCOL) is 5. This can be found in the following excerpt:\n\n[pickle.py:67]",
+        "correct": true,
+        "citations": [
+          "pickle.py:67"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "pickle.py:35-70",
+          "pickle.py:434-463",
+          "pickletools.py:91-115",
+          "pickle.py:458-489"
+        ],
+        "s": 2.1,
+        "prompt_tokens": 1912
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-heaptype",
+      "question": "In the CPython C headers, what is the value of the Py_TPFLAGS_HEAPTYPE flag?",
+      "gold": "object.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "internal/pycore_obmalloc.h:124-137",
+            "cpython/code.h:115-128",
+            "refcount.h:477-485",
+            "internal/pycore_lock.h:123-162"
+          ],
+          "ms": 20
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/ceval.h:1-35",
+            "cpython/object.h:273-300",
+            "cpython/object.h:295-307",
+            "cpython/pythonrun.h:1-40"
+          ],
+          "ms": 149
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/pystate.h:1-36",
+            "cpython/ceval.h:1-35",
+            "internal/pycore_obmalloc.h:124-137",
+            "cpython/object.h:273-300"
+          ],
+          "ms": 121
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/pystate.h:1-36",
+            "cpython/ceval.h:1-35",
+            "cpython/object.h:273-300",
+            "cpython/code.h:115-128"
+          ],
+          "ms": 112
+        }
+      },
+      "closed": {
+        "answer": "The value of the Py_TPFLAGS_HEAPTYPE flag is 0x10000000.",
+        "correct": false,
+        "s": 1.5
+      },
+      "rag": {
+        "answer": "The value of the Py_TPFLAGS_HEAPTYPE flag is `(1UL << 9)`, as defined in `object.h:503`.",
+        "correct": true,
+        "citations": [
+          "object.h:503"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "object.h:482-512",
+          "cpython/pystate.h:1-36",
+          "cpython/ceval.h:1-35",
+          "internal/pycore_obmalloc.h:124-137"
+        ],
+        "s": 9.1,
+        "prompt_tokens": 2035
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-basetype",
+      "question": "In the CPython C headers, what is the value of the Py_TPFLAGS_BASETYPE flag?",
+      "gold": "object.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "internal/pycore_obmalloc.h:124-137",
+            "cpython/code.h:115-128",
+            "refcount.h:477-485",
+            "internal/pycore_lock.h:123-162"
+          ],
+          "ms": 14
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/ceval.h:1-35",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/object.h:216-250",
+            "cpython/compile.h:1-22"
+          ],
+          "ms": 126
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/ceval.h:1-35",
+            "cpython/pystate.h:1-36",
+            "internal/pycore_obmalloc.h:124-137",
+            "cpython/weakrefobject.h:1-7"
+          ],
+          "ms": 113
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "object.h:482-512",
+            "cpython/ceval.h:1-35",
+            "cpython/pystate.h:1-36",
+            "cpython/weakrefobject.h:1-7",
+            "cpython/code.h:115-128"
+          ],
+          "ms": 128
+        }
+      },
+      "closed": {
+        "answer": "The value of the Py_TPFLAGS_BASETYPE flag is 0x10000000.",
+        "correct": false,
+        "s": 1.4
+      },
+      "rag": {
+        "answer": "The value of the Py_TPFLAGS_BASETYPE flag is `(1UL << 10)`, as defined in `object.h` at line 506.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "object.h:482-512",
+          "cpython/ceval.h:1-35",
+          "cpython/pystate.h:1-36",
+          "internal/pycore_obmalloc.h:124-137"
+        ],
+        "s": 9.4,
+        "prompt_tokens": 2035
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-vectorcall",
+      "question": "In which CPython header file is the PY_VECTORCALL_ARGUMENTS_OFFSET macro defined?",
+      "gold": "abstract.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "cpython/pystats.h:1-49",
+            "cpython/abstract.h:49-85",
+            "cpython/pthread_stubs.h:2-41",
+            "cpython/abstract.h:1-36"
+          ],
+          "ms": 19
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "cpython/abstract.h:1-36",
+            "internal/pycore_call.h:102-141",
+            "cpython/abstract.h:37-48",
+            "cpython/pyerrors.h:110-132"
+          ],
+          "ms": 135
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "cpython/abstract.h:1-36",
+            "abstract.h:320-352",
+            "cpython/abstract.h:49-85",
+            "cpython/pystats.h:1-49"
+          ],
+          "ms": 122
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "abstract.h:286-325",
+            "abstract.h:320-352",
+            "cpython/abstract.h:1-36",
+            "cpython/abstract.h:49-85",
+            "cpython/pystats.h:1-49"
+          ],
+          "ms": 120
+        }
+      },
+      "closed": {
+        "answer": "The PY_VECTORCALL_ARGUMENTS_OFFSET macro is defined in the Include/cpython/vectorcall.h header file.",
+        "correct": false,
+        "s": 1.3
+      },
+      "rag": {
+        "answer": "`abstract.h:286`",
+        "correct": true,
+        "citations": [
+          "abstract.h:286"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "abstract.h:286-325",
+          "cpython/abstract.h:1-36",
+          "abstract.h:320-352",
+          "cpython/abstract.h:49-85"
+        ],
+        "s": 0.7,
+        "prompt_tokens": 2104
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-hashbits",
+      "question": "How many bits is PyHASH_BITS on a 64-bit platform in the CPython headers?",
+      "gold": "cpython/pyhash.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/bytearrayobject.h:1-29",
+            "cpython/longintrepr.h:62-97",
+            "cpython/funcobject.h:11-41",
+            "internal/pycore_obmalloc.h:472-486"
+          ],
+          "ms": 20
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "internal/pycore_pyhash.h:36-75",
+            "internal/pycore_pyhash.h:2-41",
+            "pyhash.h:1-39",
+            "cpython/longintrepr.h:3-32"
+          ],
+          "ms": 133
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/longintrepr.h:27-46",
+            "cpython/longintrepr.h:3-32",
+            "pyport.h:110-116",
+            "cpython/longobject.h:59-85"
+          ],
+          "ms": 119
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "cpython/pyhash.h:1-26",
+            "cpython/longintrepr.h:27-46",
+            "cpython/longintrepr.h:3-32",
+            "cpython/longobject.h:59-85",
+            "cpython/object.h:552-590"
+          ],
+          "ms": 120
+        }
+      },
+      "closed": {
+        "answer": "On a 64-bit platform in the CPython headers, `PyHASH_BITS` is typically set to 64.",
+        "correct": false,
+        "s": 1.6
+      },
+      "rag": {
+        "answer": "`cpython/pyhash.h:13`: `#define PyHASH_BITS 61`",
+        "correct": true,
+        "citations": [
+          "cpython/pyhash.h:13"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "cpython/pyhash.h:1-26",
+          "cpython/longintrepr.h:27-46",
+          "cpython/longintrepr.h:3-32",
+          "pyport.h:110-116",
+          "cpython/longobject.h:59-85"
+        ],
+        "s": 1.4,
+        "prompt_tokens": 2119
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-tuple-freelist",
+      "question": "What is the maximum size of the tuples kept in the CPython free list (PyTuple_MAXSAVESIZE)?",
+      "gold": "internal/pycore_freelist_state.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "internal/pycore_obmalloc.h:79-103",
+            "internal/pycore_freelist_state.h:36-45",
+            "internal/mimalloc/mimalloc/types.h:297-325",
+            "internal/pycore_freelist_state.h:46-74"
+          ],
+          "ms": 13
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "cpython/unicodeobject.h:404-422",
+            "cpython/tupleobject.h:1-28",
+            "cpython/pythread.h:1-12",
+            "cpython/unicodeobject.h:386-403"
+          ],
+          "ms": 129
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "cpython/unicodeobject.h:404-422",
+            "cpython/unicodeobject.h:457-475",
+            "internal/pycore_freelist_state.h:46-74",
+            "internal/pycore_obmalloc.h:79-103"
+          ],
+          "ms": 130
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "internal/pycore_freelist_state.h:1-35",
+            "cpython/unicodeobject.h:404-422",
+            "cpython/unicodeobject.h:457-475",
+            "internal/pycore_freelist_state.h:46-74",
+            "cpython/tupleobject.h:1-28"
+          ],
+          "ms": 123
+        }
+      },
+      "closed": {
+        "answer": "The maximum size of the tuples kept in the CPython free list (PyTuple_MAXSAVESIZE) is 256.",
+        "correct": false,
+        "s": 1.7
+      },
+      "rag": {
+        "answer": "The maximum size of the tuples kept in the CPython free list is 20. This value is defined by the macro `PyTuple_MAXSAVESIZE` in the file `internal/pycore_freelist_state.h` on line 11.\n\nSource: `internal/pycore_freelist_state.h:11`",
+        "correct": true,
+        "citations": [
+          "internal/pycore_freelist_state.h:11"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "internal/pycore_freelist_state.h:1-35",
+          "cpython/unicodeobject.h:404-422",
+          "cpython/unicodeobject.h:457-475",
+          "internal/pycore_freelist_state.h:46-74",
+          "internal/pycore_obmalloc.h:79-103"
+        ],
+        "s": 3.8,
+        "prompt_tokens": 2110
+      }
+    },
+    {
+      "corpus": "c-headers",
+      "id": "c-ssize-max",
+      "question": "How is the PY_SSIZE_T_MAX macro defined in pyport.h?",
+      "gold": "pyport.h",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:1-36",
+            "pyport.h:223-233",
+            "internal/pycore_fileutils.h:44-63",
+            "pymem.h:63-72"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:159-198",
+            "pyport.h:1-36",
+            "internal/pycore_long.h:42-58",
+            "cpython/unicodeobject.h:404-422"
+          ],
+          "ms": 129
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:1-36",
+            "pyport.h:464-503",
+            "pymem.h:63-72",
+            "internal/pycore_fileutils.h:44-63"
+          ],
+          "ms": 108
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "pyport.h:117-151",
+            "pyport.h:1-36",
+            "pyport.h:464-503",
+            "pymem.h:63-72",
+            "internal/pycore_fileutils.h:44-63"
+          ],
+          "ms": 109
+        }
+      },
+      "closed": {
+        "answer": "The PY_SSIZE_T_MAX macro is defined as (ssize_t)-1 in pyport.h.",
+        "correct": false,
+        "s": 1.3
+      },
+      "rag": {
+        "answer": "`pyport.h:146`",
+        "correct": false,
+        "citations": [
+          "pyport.h:146"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "pyport.h:117-151",
+          "pyport.h:1-36",
+          "pyport.h:464-503",
+          "pymem.h:63-72",
+          "internal/pycore_fileutils.h:44-63"
+        ],
+        "s": 0.8,
+        "prompt_tokens": 2258
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-ping-desc",
+      "question": "In the npm source code, what is the description (static description) of the npm ping command?",
+      "gold": "commands/ping.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "commands/completion.js:35-74",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:1-29",
+            "commands/edit.js:30-64"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "utils/ping.js:1-6",
+            "commands/ping.js:1-30",
+            "npm.js:16-52",
+            "npm.js:47-84",
+            "commands/set.js:1-24"
+          ],
+          "ms": 56
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:97-136",
+            "commands/completion.js:35-74",
+            "commands/doctor.js:1-29"
+          ],
+          "ms": 41
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/ping.js:1-30",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:97-136",
+            "commands/completion.js:35-74",
+            "commands/doctor.js:1-29"
+          ],
+          "ms": 38
+        }
+      },
+      "closed": {
+        "answer": "The npm ping command checks whether a registry is operational by sending a request to it. It returns information about the registry's status and can be used to verify connectivity or test the performance of the registry.",
+        "correct": false,
+        "s": 2.2
+      },
+      "rag": {
+        "answer": "The description of the npm ping command is \"Ping npm registry\". This can be found in `commands/ping.js:7`.",
+        "correct": true,
+        "citations": [
+          "commands/ping.js:7"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "commands/ping.js:1-30",
+          "utils/ping.js:1-6",
+          "commands/doctor.js:97-136",
+          "commands/completion.js:35-74",
+          "commands/doctor.js:1-29"
+        ],
+        "s": 1.5,
+        "prompt_tokens": 2035
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-doctor-desc",
+      "question": "In the npm source code, what is the description of the npm doctor command?",
+      "gold": "commands/doctor.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:131-170",
+            "commands/doctor.js:199-238",
+            "commands/doctor.js:97-136",
+            "commands/config.js:308-347",
+            "utils/resolve-allow-scripts.js:168-181"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 3,
+          "top": [
+            "npm.js:16-52",
+            "utils/ping.js:1-6",
+            "commands/doctor.js:97-136",
+            "npm.js:47-84",
+            "commands/doctor.js:1-29"
+          ],
+          "ms": 53
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/doctor.js:131-170",
+            "utils/ping.js:1-6",
+            "npm.js:16-52"
+          ],
+          "ms": 42
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/doctor.js:131-170",
+            "utils/ping.js:1-6",
+            "npm.js:16-52"
+          ],
+          "ms": 38
+        }
+      },
+      "closed": {
+        "answer": "The `npm doctor` command checks your system for potential issues that could affect npm operations and provides guidance on how to resolve them. It helps ensure a healthy environment for running npm commands.",
+        "correct": false,
+        "s": 2.1
+      },
+      "rag": {
+        "answer": "The description of the npm doctor command is 'Check the health of your npm environment'. This can be found in `commands/doctor.js:98`.",
+        "correct": true,
+        "citations": [
+          "commands/doctor.js:98"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "commands/doctor.js:97-136",
+          "commands/doctor.js:335-343",
+          "commands/doctor.js:131-170",
+          "utils/ping.js:1-6",
+          "npm.js:16-52"
+        ],
+        "s": 9.3,
+        "prompt_tokens": 2123
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-format-bytes",
+      "question": "In npm, from how many bytes does the formatBytes function display kB, and with how many decimals?",
+      "gold": "utils/format-bytes.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "commands/view.js:1-17",
+            "utils/format-bytes.js:1-29",
+            "utils/tar.js:1-9",
+            "npm.js:293-331",
+            "utils/validate-lockfile.js:7-29"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "commands/view.js:1-17",
+            "utils/format-bytes.js:1-29",
+            "npm.js:16-52",
+            "utils/npm-usage.js:1-40",
+            "utils/npm-usage.js:41-59"
+          ],
+          "ms": 54
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "commands/view.js:1-17",
+            "utils/format-bytes.js:1-29",
+            "commands/ls.js:493-507",
+            "utils/display.js:311-342",
+            "utils/tar.js:1-9"
+          ],
+          "ms": 44
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "commands/view.js:1-17",
+            "utils/format-bytes.js:1-29",
+            "utils/tar.js:1-9",
+            "utils/tar.js:37-49",
+            "commands/ls.js:493-507"
+          ],
+          "ms": 39
+        }
+      },
+      "closed": {
+        "answer": "The `formatBytes` function in npm typically displays \"kB\" when the size is between 1024 bytes (1 kB) and 1,048,576 bytes (1 MB). It usually shows up to two decimal places. However, this can vary depending on the implementation details of the specific package or library you're using.",
+        "correct": false,
+        "s": 3.8
+      },
+      "rag": {
+        "answer": "The `formatBytes` function displays kB when the input is between 999 and 999950 bytes. It shows one decimal place.\n\n- **Source:** utils/format-bytes.js:14-26\n\n```javascript\nif (bytes < 999950) {\n  // kB\n  return `${(bytes / 1000).toFixed(1)}${spacer}kB`\n}\n```",
+        "correct": true,
+        "citations": [
+          "utils/format-bytes.js:14"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "commands/view.js:1-17",
+          "utils/format-bytes.js:1-29",
+          "commands/ls.js:493-507",
+          "utils/display.js:311-342",
+          "utils/tar.js:1-9",
+          "npm.js:16-52"
+        ],
+        "s": 5.1,
+        "prompt_tokens": 2071
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-did-you-mean",
+      "question": "What criterion does npm use to suggest a similar command after a typo (did-you-mean)?",
+      "gold": "utils/did-you-mean.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:1-8",
+            "utils/did-you-mean.js:9-33",
+            "utils/error-message.js:382-421",
+            "commands/run.js:75-114",
+            "commands/run.js:109-148"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "npm.js:16-52",
+            "utils/display.js:427-445",
+            "utils/resolve-allow-scripts.js:94-106",
+            "npm.js:139-156"
+          ],
+          "ms": 58
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "utils/did-you-mean.js:1-8",
+            "cli/entry.js:48-72",
+            "commands/diff.js:113-152",
+            "npm.js:206-238"
+          ],
+          "ms": 42
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/did-you-mean.js:9-33",
+            "utils/did-you-mean.js:1-8",
+            "cli/entry.js:48-72",
+            "commands/diff.js:113-152",
+            "npm.js:206-238"
+          ],
+          "ms": 39
+        }
+      },
+      "closed": {
+        "answer": "npm uses a fuzzy matching algorithm to suggest similar commands when a typo is detected. It compares the input command with a list of valid npm commands and selects the ones that are most similar based on string similarity metrics.",
+        "correct": false,
+        "s": 2.3
+      },
+      "rag": {
+        "answer": "npm uses the `isClose` function defined in `utils/did-you-mean.js:7-8` to suggest a similar command after a typo. This function checks if the Levenshtein distance between the input command (`scmd`) and a suggested command (`cmd`) is less than 40% of the length of the input command.",
+        "correct": true,
+        "citations": [
+          "utils/did-you-mean.js:7"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "utils/did-you-mean.js:9-33",
+          "utils/did-you-mean.js:1-8",
+          "cli/entry.js:48-72",
+          "commands/diff.js:113-152",
+          "npm.js:206-238"
+        ],
+        "s": 4.0,
+        "prompt_tokens": 2049
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-log-max",
+      "question": "How many log messages does npm write at most per log file by default (maxLogsPerFile)?",
+      "gold": "utils/log-file.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/log-file.js:112-151",
+            "npm.js:293-331",
+            "utils/log-file.js:146-175",
+            "commands/help-search.js:77-116"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "npm.js:326-365",
+            "npm.js:139-156",
+            "utils/npm-usage.js:1-40",
+            "utils/log-file.js:146-175"
+          ],
+          "ms": 54
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/log-file.js:146-175",
+            "utils/log-file.js:112-151",
+            "npm.js:360-399",
+            "npm.js:326-365"
+          ],
+          "ms": 43
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "utils/log-file.js:10-49",
+            "utils/log-file.js:146-175",
+            "utils/log-file.js:112-151",
+            "npm.js:360-399",
+            "npm.js:326-365"
+          ],
+          "ms": 39
+        }
+      },
+      "closed": {
+        "answer": "npm writes a maximum of 3 log files by default.",
+        "correct": false,
+        "s": 0.8
+      },
+      "rag": {
+        "answer": "The maximum number of log messages that npm writes at most per log file by default is 50,000. This value is set in the constructor of the `LogFiles` class in `utils/log-file.js`, specifically on line 32:\n\n```javascript\nmaxLogsPerFile = 50_000,\n```\n\nThis sets the default value for `#MAX_LOGS_PER_FILE`.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "utils/log-file.js:10-49",
+          "utils/log-file.js:146-175",
+          "utils/log-file.js:112-151",
+          "npm.js:360-399"
+        ],
+        "s": 4.7,
+        "prompt_tokens": 2194
+      }
+    },
+    {
+      "corpus": "npm-js",
+      "id": "js-doctor-params",
+      "question": "Which parameters (static params) does the npm doctor command accept?",
+      "gold": "commands/doctor.js",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/doctor.js:301-340",
+            "base-cmd.js:5-42",
+            "commands/fund.js:18-57"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "npm.js:16-52",
+            "npm.js:47-84",
+            "commands/doctor.js:335-343",
+            "utils/allow-scripts-writer.js:1-17"
+          ],
+          "ms": 55
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/doctor.js:1-29",
+            "utils/allow-scripts-cmd.js:50-87",
+            "utils/reify-output.js:269-275"
+          ],
+          "ms": 43
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "commands/doctor.js:97-136",
+            "commands/doctor.js:335-343",
+            "commands/doctor.js:1-29",
+            "utils/allow-scripts-cmd.js:50-87",
+            "utils/reify-output.js:269-275"
+          ],
+          "ms": 40
+        }
+      },
+      "closed": {
+        "answer": "The `npm doctor` command does not accept any static parameters. It runs a series of checks to diagnose common issues with your npm configuration and environment.",
+        "correct": false,
+        "s": 1.7
+      },
+      "rag": {
+        "answer": "The npm doctor command accepts the following parameters:\n\n- registry\n\nThis can be seen in the code at `commands/doctor.js:100`, where it defines `static params = ['registry']`.",
+        "correct": true,
+        "citations": [
+          "commands/doctor.js:100"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "commands/doctor.js:97-136",
+          "commands/doctor.js:335-343",
+          "commands/doctor.js:1-29",
+          "utils/allow-scripts-cmd.js:50-87",
+          "utils/reify-output.js:269-275",
+          "npm.js:16-52"
+        ],
+        "s": 9.9,
+        "prompt_tokens": 2127
+      }
+    },
+    {
+      "corpus": "rust-tokio",
+      "id": "rs-blocking-threads",
+      "question": "In tokio's runtime Builder, what is the default maximum number of threads of the blocking pool (max_blocking_threads)?",
+      "gold": "runtime/builder.rs",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/builder.rs:623-662",
+            "runtime/blocking/pool.rs:77-117",
+            "runtime/builder.rs:600-628",
+            "runtime/builder.rs:691-730",
+            "lib.rs:187-220"
+          ],
+          "ms": 30
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/builder.rs:623-662",
+            "lib.rs:170-192",
+            "runtime/builder.rs:534-573",
+            "runtime/mod.rs:211-236",
+            "lib.rs:187-220"
+          ],
+          "ms": 163
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/builder.rs:623-662",
+            "lib.rs:187-220",
+            "lib.rs:170-192",
+            "runtime/metrics/runtime.rs:238-277",
+            "runtime/builder.rs:600-628"
+          ],
+          "ms": 156
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/builder.rs:623-662",
+            "runtime/metrics/runtime.rs:238-277",
+            "runtime/builder.rs:600-628",
+            "runtime/builder.rs:295-334",
+            "lib.rs:187-220"
+          ],
+          "ms": 149
+        }
+      },
+      "closed": {
+        "answer": "The default value for `max_blocking_threads` in Tokio's runtime builder is 512.",
+        "correct": true,
+        "s": 1.3
+      },
+      "rag": {
+        "answer": "The default maximum number of threads in the blocking pool is not explicitly set in the provided excerpts. The function `max_blocking_threads` allows setting this value, but it does not provide a default value. Therefore, the default behavior depends on how the `Builder` is configured when creating a runtime instance.\n\nFor more detailed information about configuring the runtime and its components, you can refer to the Tokio documentation or additional source files in the repository that are not provided here.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "runtime/builder.rs:623-662",
+          "lib.rs:187-220",
+          "lib.rs:170-192",
+          "runtime/metrics/runtime.rs:238-277"
+        ],
+        "s": 5.6,
+        "prompt_tokens": 2018
+      }
+    },
+    {
+      "corpus": "rust-tokio",
+      "id": "rs-keep-alive",
+      "question": "In tokio, how long is an idle thread of the blocking pool kept alive by default (KEEP_ALIVE)?",
+      "gold": "runtime/blocking/pool.rs",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/blocking/pool.rs:210-237",
+            "lib.rs:170-192",
+            "runtime/blocking/pool.rs:269-308",
+            "runtime/blocking/pool.rs:622-661",
+            "lib.rs:187-220"
+          ],
+          "ms": 16
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/blocking/pool.rs:210-237",
+            "net/tcp/socket.rs:428-450",
+            "lib.rs:187-220",
+            "lib.rs:170-192",
+            "time/clock.rs:97-128"
+          ],
+          "ms": 160
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/blocking/pool.rs:210-237",
+            "lib.rs:170-192",
+            "lib.rs:187-220",
+            "runtime/builder.rs:1201-1240",
+            "runtime/builder.rs:600-628"
+          ],
+          "ms": 134
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/blocking/pool.rs:210-237",
+            "lib.rs:170-192",
+            "lib.rs:187-220",
+            "runtime/builder.rs:1201-1240",
+            "runtime/builder.rs:600-628"
+          ],
+          "ms": 141
+        }
+      },
+      "closed": {
+        "answer": "The default keep-alive time for threads in a Tokio blocking pool is 10 seconds.",
+        "correct": true,
+        "s": 1.3
+      },
+      "rag": {
+        "answer": "The default keep-alive duration for an idle thread in the blocking pool is 10 seconds. This value is defined in `runtime/blocking/pool.rs` at line 231:\n\n```rust\nconst KEEP_ALIVE: Duration = Duration::from_secs(10);\n```\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "runtime/blocking/pool.rs:210-237",
+          "lib.rs:170-192",
+          "lib.rs:187-220",
+          "runtime/builder.rs:1201-1240"
+        ],
+        "s": 3.4,
+        "prompt_tokens": 2017
+      }
+    },
+    {
+      "corpus": "rust-tokio",
+      "id": "rs-local-queue",
+      "question": "What is the capacity of the local run queue of a worker in tokio's multi-thread scheduler (LOCAL_QUEUE_CAPACITY, outside loom tests)?",
+      "gold": "runtime/scheduler/multi_thread/queue.rs",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/scheduler/multi_thread/queue.rs:60-76",
+            "runtime/scheduler/multi_thread/worker.rs:814-844",
+            "runtime/scheduler/multi_thread/queue.rs:77-84",
+            "runtime/scheduler/multi_thread/queue.rs:103-139",
+            "runtime/mod.rs:341-363"
+          ],
+          "ms": 11
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/scheduler/multi_thread/queue.rs:60-76",
+            "runtime/mod.rs:341-363",
+            "runtime/mod.rs:321-346",
+            "lib.rs:170-192",
+            "runtime/metrics/runtime.rs:870-903"
+          ],
+          "ms": 154
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/scheduler/multi_thread/queue.rs:60-76",
+            "runtime/mod.rs:341-363",
+            "runtime/metrics/runtime.rs:870-903",
+            "runtime/scheduler/multi_thread/queue.rs:258-290",
+            "runtime/mod.rs:358-379"
+          ],
+          "ms": 150
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "runtime/scheduler/multi_thread/queue.rs:60-76",
+            "runtime/scheduler/multi_thread/queue.rs:258-290",
+            "runtime/scheduler/multi_thread/queue.rs:134-171",
+            "runtime/scheduler/multi_thread/worker.rs:814-844",
+            "runtime/mod.rs:341-363"
+          ],
+          "ms": 149
+        }
+      },
+      "closed": {
+        "answer": "The capacity of the local run queue for a worker in Tokio's multi-thread scheduler is 256 tasks.",
+        "correct": true,
+        "s": 1.7
+      },
+      "rag": {
+        "answer": "The capacity of the local run queue of a worker in Tokio's multi-thread scheduler is 256 tasks. This value is defined outside of loom tests in the file `runtime/scheduler/multi_thread/queue.rs` at line 63:\n\n```rust\n#[cfg(not(loom))]\nconst LOCAL_QUEUE_CAPACITY: usize = 256;\n```\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "runtime/scheduler/multi_thread/queue.rs:60-76",
+          "runtime/mod.rs:341-363",
+          "runtime/metrics/runtime.rs:870-903",
+          "runtime/scheduler/multi_thread/queue.rs:258-290"
+        ],
+        "s": 4.3,
+        "prompt_tokens": 1902
+      }
+    },
+    {
+      "corpus": "rust-tokio",
+      "id": "rs-io-bufsize",
+      "question": "What is the maximum buffer size (DEFAULT_MAX_BUF_SIZE) tokio uses for blocking I/O operations such as file reads?",
+      "gold": "io/blocking.rs",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "io/blocking.rs:14-31",
+            "fs/file.rs:595-634",
+            "fs/mod.rs:1-29",
+            "io/stdin.rs:1-36",
+            "fs/file.rs:629-647"
+          ],
+          "ms": 16
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "io/blocking.rs:14-31",
+            "io/stdio_common.rs:50-80",
+            "io/util/async_read_ext.rs:208-245",
+            "io/util/async_read_ext.rs:127-151",
+            "io/blocking.rs:358-397"
+          ],
+          "ms": 151
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "io/blocking.rs:14-31",
+            "fs/mod.rs:1-29",
+            "fs/file.rs:629-647",
+            "fs/mod.rs:122-156",
+            "fs/file.rs:595-634"
+          ],
+          "ms": 142
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "io/blocking.rs:14-31",
+            "io/stdio_common.rs:16-55",
+            "fs/file/tests.rs:232-271",
+            "io/stdio_common.rs:50-80",
+            "fs/file.rs:1-40"
+          ],
+          "ms": 138
+        }
+      },
+      "closed": {
+        "answer": "Tokio does not have a global default buffer size for blocking I/O operations like file reads. The buffer size used can vary depending on the specific implementation and configuration of the Tokio runtime or the library being used. For example, when using `tokio::fs::File`, you can specify the buffer size explicitly with the `read_buf_size` method. If not specified, it defaults to a reasonable value for the platform, but this is not a hard-coded constant named `DEFAULT_MAX_BUF_SIZE`.",
+        "correct": false,
+        "s": 5.2
+      },
+      "rag": {
+        "answer": "The maximum buffer size (`DEFAULT_MAX_BUF_SIZE`) that Tokio uses for blocking I/O operations such as file reads is 2 MiB. This value is defined in `io/blocking.rs` at line 30:\n\n```rust\npub(crate) const DEFAULT_MAX_BUF_SIZE: usize = 2 * 1024 * 1024;\n```\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "io/blocking.rs:14-31",
+          "fs/mod.rs:1-29",
+          "fs/file.rs:629-647",
+          "fs/mod.rs:122-156",
+          "fs/file.rs:595-634"
+        ],
+        "s": 4.4,
+        "prompt_tokens": 2012
+      }
+    },
+    {
+      "corpus": "ts-zod",
+      "id": "ts-version",
+      "question": "In the zod v4 core sources, what version (major, minor, patch) is declared?",
+      "gold": "v4/core/versions.ts",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/versions.ts:1-5",
+            "v4/classic/schemas.ts:22-33",
+            "v4/core/schemas.ts:96-135",
+            "v4/classic/schemas.ts:176-209",
+            "v4/core/to-json-schema.ts:67-83"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/versions.ts:1-5",
+            "v4/mini/schemas.ts:1515-1527",
+            "v4/mini/schemas.ts:40-76",
+            "v4/core/schemas.ts:4715-4730",
+            "v4/core/core.ts:133-153"
+          ],
+          "ms": 61
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/versions.ts:1-5",
+            "v4/core/core.ts:133-153",
+            "v4/core/errors.ts:196-229",
+            "v4/classic/errors.ts:1-8",
+            "v4/classic/schemas.ts:22-33"
+          ],
+          "ms": 45
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/versions.ts:1-5",
+            "v4/core/core.ts:133-153",
+            "v4/core/errors.ts:196-229",
+            "v4/classic/errors.ts:1-8",
+            "v4/classic/schemas.ts:22-33"
+          ],
+          "ms": 40
+        }
+      },
+      "closed": {
+        "answer": "I don't have access to the current version of Zod v4's core sources in memory. To find out the exact version, you would need to check the `package.json` file or the source code where the version is declared.",
+        "correct": false,
+        "s": 2.6
+      },
+      "rag": {
+        "answer": "The version of Zod in the v4 core sources is declared as:\n\n- Major: 4\n- Minor: 4\n- Patch: 3\n\nThis information can be found in the file `v4/core/versions.ts` at lines 2, 3, and 4.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "v4/core/versions.ts:1-5",
+          "v4/core/core.ts:133-153",
+          "v4/core/errors.ts:196-229",
+          "v4/classic/errors.ts:1-8",
+          "v4/classic/schemas.ts:22-33",
+          "v4/mini/schemas.ts:1515-1527"
+        ],
+        "s": 3.4,
+        "prompt_tokens": 1760
+      }
+    },
+    {
+      "corpus": "ts-zod",
+      "id": "ts-async-error",
+      "question": "What exact error message does zod v4 raise when a Promise is encountered during a synchronous parse?",
+      "gold": "v4/core/core.ts",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/core.ts:74-113",
+            "v4/core/to-json-schema.ts:67-83",
+            "v4/classic/schemas.ts:176-209",
+            "v4/core/errors.ts:196-229",
+            "v4/core/util.ts:517-530"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "v4/core/parse.ts:84-123",
+            "v4/core/api.ts:1638-1658",
+            "v4/core/schemas.ts:3154-3179",
+            "v4/core/schemas.ts:3902-3941",
+            "v4/core/errors.ts:196-229"
+          ],
+          "ms": 59
+        },
+        "hybrid": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "v4/core/api.ts:1638-1658",
+            "v4/core/errors.ts:196-229",
+            "v4/core/util.ts:849-870",
+            "v4/core/schemas.ts:3902-3941",
+            "v4/core/schemas.ts:2384-2423"
+          ],
+          "ms": 46
+        },
+        "hybrid+rerank": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "v4/core/api.ts:1638-1658",
+            "v4/core/errors.ts:196-229",
+            "v4/core/util.ts:849-870",
+            "v4/core/schemas.ts:3902-3941",
+            "v4/core/schemas.ts:2384-2423"
+          ],
+          "ms": 41
+        }
+      },
+      "closed": {
+        "answer": "Zod v4 raises an error message indicating that it encountered a Promise during a synchronous parse operation. The exact message might be something like \"Expected value of type ..., but received a promise.\"",
+        "correct": false,
+        "s": 2.1
+      },
+      "rag": {
+        "answer": "The code provided does not explicitly state an error message that Zod raises when encountering a Promise during a synchronous parse. The relevant function handling this scenario is `handleNonOptionalResult` in `v4/core/schemas.ts`, but it does not throw an error directly; instead, it processes the Promise asynchronously and updates the payload accordingly.\n\nThe closest related code snippet is in `finalizeIssue` in `v4/core/util.ts:849-870`, which handles finalizing issues. However, this function is used to finalize issues after they have been encountered, not during the parsing process itself.\n\nTherefore, based on the provided excerpts, there is no explicit error message for a Promise encountered during synchronous parse in Zod v4.",
+        "correct": false,
+        "citations": [
+          "v4/core/util.ts:849"
+        ],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "v4/core/api.ts:1638-1658",
+          "v4/core/errors.ts:196-229",
+          "v4/core/util.ts:849-870",
+          "v4/core/schemas.ts:3902-3941",
+          "v4/core/schemas.ts:2384-2423"
+        ],
+        "s": 8.1,
+        "prompt_tokens": 2168
+      }
+    },
+    {
+      "corpus": "ts-zod",
+      "id": "ts-e164",
+      "question": "In zod v4, how many digits after the country code's first digit does the E.164 phone number regex accept?",
+      "gold": "v4/core/regexes.ts",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/regexes.ts:85-95",
+            "v4/classic/schemas.ts:975-995",
+            "v4/core/schemas.ts:16-33",
+            "v4/core/errors.ts:196-229",
+            "v4/core/core.ts:133-153"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/regexes.ts:85-95",
+            "v4/core/checks.ts:769-808",
+            "v4/core/schemas.ts:991-1008",
+            "v4/core/api.ts:632-644",
+            "v4/mini/schemas.ts:461-477"
+          ],
+          "ms": 59
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/regexes.ts:85-95",
+            "v4/classic/schemas.ts:975-995",
+            "v4/core/checks.ts:123-162",
+            "v4/core/checks.ts:769-808",
+            "v4/core/schemas.ts:16-33"
+          ],
+          "ms": 49
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/regexes.ts:85-95",
+            "v4/classic/schemas.ts:975-995",
+            "v4/core/checks.ts:123-162",
+            "v4/core/checks.ts:769-808",
+            "v4/core/schemas.ts:16-33"
+          ],
+          "ms": 44
+        }
+      },
+      "closed": {
+        "answer": "In Zod v4, the E.164 phone number regex accepts up to 14 digits after the country code's first digit.",
+        "correct": false,
+        "s": 2.0
+      },
+      "rag": {
+        "answer": "The E.164 phone number regex in zod v4 accepts up to 14 digits after the country code's first digit.\n\nSource: `v4/core/regexes.ts:93`",
+        "correct": false,
+        "citations": [
+          "v4/core/regexes.ts:93"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "v4/core/regexes.ts:85-95",
+          "v4/classic/schemas.ts:975-995",
+          "v4/core/checks.ts:123-162",
+          "v4/core/checks.ts:769-808",
+          "v4/core/schemas.ts:16-33"
+        ],
+        "s": 2.5,
+        "prompt_tokens": 2348
+      }
+    },
+    {
+      "corpus": "ts-zod",
+      "id": "ts-cycles",
+      "question": "In zod v4's toJSONSchema, what is the default value of the `cycles` option?",
+      "gold": "v4/core/to-json-schema.ts",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "v4/core/to-json-schema.ts:37-52",
+            "v4/core/json-schema-generator.ts:1-25",
+            "v4/core/schemas.ts:130-164",
+            "v4/core/schemas.ts:3640-3663",
+            "v4/core/to-json-schema.ts:14-42"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "v4/core/json-schema-processors.ts:610-617",
+            "v4/core/to-json-schema.ts:67-83",
+            "v4/core/to-json-schema.ts:139-178",
+            "v4/core/json-schema-processors.ts:618-657",
+            "v4/core/schemas.ts:159-176"
+          ],
+          "ms": 62
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 5,
+          "top": [
+            "v4/core/schemas.ts:3640-3663",
+            "v4/core/json-schema-processors.ts:618-657",
+            "v4/core/schemas.ts:159-176",
+            "v4/core/json-schema-processors.ts:610-617",
+            "v4/core/to-json-schema.ts:37-52"
+          ],
+          "ms": 46
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 5,
+          "top": [
+            "v4/core/json-schema-processors.ts:618-657",
+            "v4/core/json-schema-processors.ts:610-617",
+            "v4/core/json-schema-processors.ts:652-666",
+            "v4/core/schemas.ts:159-176",
+            "v4/core/to-json-schema.ts:37-52"
+          ],
+          "ms": 45
+        }
+      },
+      "closed": {
+        "answer": "The default value of the `cycles` option in zod v4's `toJSONSchema` method is `true`.",
+        "correct": false,
+        "s": 1.5
+      },
+      "rag": {
+        "answer": "The `cycles` option in `toJSONSchema` does not have a default value. It must be explicitly provided when calling the function.\n\nSources:\n- v4/core/json-schema-processors.ts:610\n- v4/core/to-json-schema.ts:37",
+        "correct": false,
+        "citations": [
+          "v4/core/json-schema-processors.ts:610",
+          "v4/core/to-json-schema.ts:37"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "v4/core/schemas.ts:3640-3663",
+          "v4/core/json-schema-processors.ts:618-657",
+          "v4/core/schemas.ts:159-176",
+          "v4/core/json-schema-processors.ts:610-617",
+          "v4/core/to-json-schema.ts:37-52",
+          "v4/core/to-json-schema.ts:591-599"
+        ],
+        "s": 3.1,
+        "prompt_tokens": 2034
+      }
+    },
+    {
+      "corpus": "luau-rust-roblox-mcp",
+      "id": "lu-endpoints",
+      "question": "In the Roblox Studio MCP plugin (Luau), which endpoints does the plugin use to receive requests and send responses?",
+      "gold": "plugin/src/Main.server.luau",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "README.md:126-131",
+            "studio-rust-mcp-server/README.md:126-131",
+            "README.md:14-34",
+            "studio-rust-mcp-server/README.md:14-34",
+            "README.md:109-125"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "studio-rust-mcp-server/plugin/src/Main.server.luau:111-142",
+            "plugin/src/Main.server.luau:111-142",
+            "README.md:14-34",
+            "studio-rust-mcp-server/README.md:14-34",
+            "studio-rust-mcp-server/plugin/src/MockWebSocketService.luau:83-110"
+          ],
+          "ms": 35
+        },
+        "hybrid": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "README.md:14-34",
+            "studio-rust-mcp-server/README.md:14-34",
+            "studio-rust-mcp-server/plugin/src/MockWebSocketService.luau:83-110",
+            "studio-rust-mcp-server/plugin/README.md:1-3",
+            "plugin/README.md:1-3"
+          ],
+          "ms": 29
+        },
+        "hybrid+rerank": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "README.md:14-34",
+            "studio-rust-mcp-server/README.md:14-34",
+            "studio-rust-mcp-server/plugin/src/MockWebSocketService.luau:83-110",
+            "studio-rust-mcp-server/plugin/README.md:1-3",
+            "plugin/README.md:1-3"
+          ],
+          "ms": 29
+        }
+      },
+      "closed": {
+        "answer": "The Roblox Studio MCP (Multiplayer Collaboration Platform) plugin uses HTTP endpoints for communication between clients and the server. Specifically, it utilizes the following:\n\n- **POST /api/v1/requests**: Clients send their requests here.\n- **GET /api/v1/responses**: The server responds to these requests with data.\n\nThese endpoints are part of a RESTful API designed to facilitate collaboration features within Roblox Studio.",
+        "correct": false,
+        "s": 4.3
+      },
+      "rag": {
+        "answer": "The Roblox Studio MCP plugin uses the following endpoints:\n\n- **Receive Endpoint**: `_uri .. self._receiveEndpoint`\n  - This endpoint is used by the plugin to receive requests from the server. It is accessed via a GET request.\n\n- **Send Endpoint**: `_uri .. self._sendEndpoint`\n  - This endpoint is used by the plugin to send responses back to the server. It is accessed via a POST request.\n\nThese endpoints are defined within the `MockWebSocketClient` class in the file `studio-rust-mcp-server/plugin/src/MockWebSocketService.luau`, starting from line 83 and continuing through lines 109-110.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "README.md:14-34",
+          "studio-rust-mcp-server/README.md:14-34",
+          "studio-rust-mcp-server/plugin/src/MockWebSocketService.luau:83-110",
+          "studio-rust-mcp-server/plugin/README.md:1-3",
+          "plugin/README.md:1-3",
+          "README.md:1-8"
+        ],
+        "s": 7.2,
+        "prompt_tokens": 1549
+      }
+    },
+    {
+      "corpus": "luau-rust-roblox-mcp",
+      "id": "lu-insert-limits",
+      "question": "In the plugin's InsertModel tool, what are INSERT_MAX_SEARCH_DEPTH and INSERT_MAX_DISTANCE_AWAY?",
+      "gold": "plugin/src/Tools/InsertModel.luau",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:109-120",
+            "plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:1-41",
+            "src/rbx_studio_server.rs:148-187",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:148-187"
+          ],
+          "ms": 6
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:109-120",
+            "plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:1-41",
+            "plugin/src/Tools/InsertModel.luau:97-124",
+            "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:97-124"
+          ],
+          "ms": 36
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:109-120",
+            "plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:109-120",
+            "README.md:14-34"
+          ],
+          "ms": 29
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:109-120",
+            "plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:1-41",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:109-120",
+            "plugin/src/Tools/InsertModel.luau:125-133"
+          ],
+          "ms": 28
+        }
+      },
+      "closed": {
+        "answer": "INSERT_MAX_SEARCH_DEPTH and INSERT_MAX_DISTANCE_AWAY are parameters in the InsertModel tool of a plugin that control the search behavior when inserting models into a scene. \n\n- **INSERT_MAX_SEARCH_DEPTH** specifies how deep the algorithm will search for insertion points within the model hierarchy.\n- **INSERT_MAX_DISTANCE_AWAY** defines the maximum distance from the current selection or reference point where the model can be inserted.\n\nThese parameters help in limiting the search space and ensuring that models are placed appropriately without excessive computation.",
+        "correct": false,
+        "s": 5.3
+      },
+      "rag": {
+        "answer": "INSERT_MAX_SEARCH_DEPTH is 2048 and INSERT_MAX_DISTANCE_AWAY is 20. These values are defined in both [S2] plugin/src/Tools/InsertModel.luau:4-5 and [S3] studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:4-5.",
+        "correct": true,
+        "citations": [
+          "plugin/src/Tools/InsertModel.luau:4",
+          "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:4"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "src/rbx_studio_server.rs:109-120",
+          "plugin/src/Tools/InsertModel.luau:1-41",
+          "studio-rust-mcp-server/plugin/src/Tools/InsertModel.luau:1-41",
+          "studio-rust-mcp-server/src/rbx_studio_server.rs:109-120",
+          "README.md:14-34"
+        ],
+        "s": 3.8,
+        "prompt_tokens": 1920
+      }
+    },
+    {
+      "corpus": "luau-rust-roblox-mcp",
+      "id": "lu-console-max",
+      "question": "At most how many characters of console output does the plugin's console output tool return (DEBUG_TOOL_MAX_OUTPUT)?",
+      "gold": "plugin/src/Utils/ConsoleOutput.luau",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "src/rbx_studio_server.rs:148-187",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:148-187",
+            "README.md:109-125",
+            "studio-rust-mcp-server/README.md:109-125",
+            "README.md:35-45"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "studio-rust-mcp-server/plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "plugin/src/Tools/GetConsoleOutput.luau:1-11",
+            "plugin/src/Tools/RunCode.luau:108-119",
+            "studio-rust-mcp-server/plugin/src/Tools/RunCode.luau:108-119"
+          ],
+          "ms": 34
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "studio-rust-mcp-server/plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "plugin/src/Tools/RunCode.luau:108-119",
+            "studio-rust-mcp-server/plugin/src/Tools/RunCode.luau:108-119",
+            "studio-rust-mcp-server/plugin/src/Utils/ToolDispatcher.luau:13-25"
+          ],
+          "ms": 28
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "studio-rust-mcp-server/plugin/src/Utils/ConsoleOutput.luau:1-22",
+            "plugin/src/Tools/RunCode.luau:108-119",
+            "studio-rust-mcp-server/plugin/src/Tools/RunCode.luau:108-119",
+            "studio-rust-mcp-server/plugin/src/Utils/ToolDispatcher.luau:13-25"
+          ],
+          "ms": 29
+        }
+      },
+      "closed": {
+        "answer": "The plugin's console output tool returns at most 4096 characters of console output (DEBUG_TOOL_MAX_OUTPUT).",
+        "correct": false,
+        "s": 1.4
+      },
+      "rag": {
+        "answer": "`plugin/src/Utils/ConsoleOutput.luau:3`\n\nThe value of `DEBUG_TOOL_MAX_OUTPUT` is set to 10000 characters. This variable determines the maximum length of the console output that the plugin's console output tool can return.",
+        "correct": true,
+        "citations": [
+          "plugin/src/Utils/ConsoleOutput.luau:3"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "plugin/src/Utils/ConsoleOutput.luau:1-22",
+          "studio-rust-mcp-server/plugin/src/Utils/ConsoleOutput.luau:1-22",
+          "plugin/src/Tools/RunCode.luau:108-119",
+          "studio-rust-mcp-server/plugin/src/Tools/RunCode.luau:108-119",
+          "studio-rust-mcp-server/plugin/src/Utils/ToolDispatcher.luau:13-25",
+          "src/rbx_studio_server.rs:148-187"
+        ],
+        "s": 2.9,
+        "prompt_tokens": 1748
+      }
+    },
+    {
+      "corpus": "luau-rust-roblox-mcp",
+      "id": "lu-test-script",
+      "question": "What name does the RunScriptInPlayMode tool give to the test script it creates?",
+      "gold": "plugin/src/Tools/RunScriptInPlayMode.luau",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": false,
+          "rank": null,
+          "top": [
+            "src/rbx_studio_server.rs:129-147",
+            "src/rbx_studio_server.rs:199-219",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:199-219",
+            "src/rbx_studio_server.rs:182-204",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:182-204"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:129-147",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:103-127",
+            "studio-rust-mcp-server/plugin/src/Tools/RunScriptInPlayMode.luau:103-127",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:128-145",
+            "studio-rust-mcp-server/plugin/src/Tools/RunScriptInPlayMode.luau:128-145"
+          ],
+          "ms": 33
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:129-147",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:93-102",
+            "src/rbx_studio_server.rs:199-219",
+            "studio-rust-mcp-server/plugin/src/Tools/RunScriptInPlayMode.luau:93-102",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:103-127"
+          ],
+          "ms": 26
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 2,
+          "top": [
+            "src/rbx_studio_server.rs:129-147",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:103-127",
+            "studio-rust-mcp-server/plugin/src/Tools/RunScriptInPlayMode.luau:103-127",
+            "plugin/src/Tools/RunScriptInPlayMode.luau:93-102",
+            "src/rbx_studio_server.rs:199-219"
+          ],
+          "ms": 25
+        }
+      },
+      "closed": {
+        "answer": "The RunScriptInPlayMode tool typically names the test script it creates based on the original script's name with a specific suffix or prefix indicating that it is a test version. For example, if the original script is named \"MyScript.cs\", the test script might be named \"MyScriptTest.cs\" or something similar, depending on the tool's conventions.",
+        "correct": false,
+        "s": 3.7
+      },
+      "rag": {
+        "answer": "The RunScriptInPlayMode tool gives the test script it creates the name \"TEST_SCRIPT_NAME\". This can be seen in the following excerpt:\n\n[S2] plugin/src/Tools/RunScriptInPlayMode.luau:98\n\n```lua\ntestScript.Name = TEST_SCRIPT_NAME\n```",
+        "correct": false,
+        "citations": [
+          "plugin/src/Tools/RunScriptInPlayMode.luau:98"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "src/rbx_studio_server.rs:129-147",
+          "plugin/src/Tools/RunScriptInPlayMode.luau:93-102",
+          "src/rbx_studio_server.rs:199-219",
+          "studio-rust-mcp-server/plugin/src/Tools/RunScriptInPlayMode.luau:93-102",
+          "plugin/src/Tools/RunScriptInPlayMode.luau:103-127",
+          "studio-rust-mcp-server/src/rbx_studio_server.rs:199-219"
+        ],
+        "s": 3.3,
+        "prompt_tokens": 1971
+      }
+    },
+    {
+      "corpus": "luau-rust-roblox-mcp",
+      "id": "rs-long-poll",
+      "question": "In the Rust MCP server, how long does a long poll from the Studio plugin last (LONG_POLL_DURATION)?",
+      "gold": "src/rbx_studio_server.rs",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "src/rbx_studio_server.rs:1-44",
+            "README.md:88-108",
+            "studio-rust-mcp-server/README.md:88-108",
+            "README.md:14-34",
+            "studio-rust-mcp-server/README.md:14-34"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "src/rbx_studio_server.rs:1-44",
+            "studio-rust-mcp-server/README.md:14-34",
+            "README.md:14-34",
+            "studio-rust-mcp-server/plugin/src/Main.server.luau:111-142",
+            "studio-rust-mcp-server/plugin/src/MockWebSocketService.luau:1-19"
+          ],
+          "ms": 38
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "src/rbx_studio_server.rs:1-44",
+            "studio-rust-mcp-server/README.md:14-34",
+            "README.md:14-34",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:256-275",
+            "studio-rust-mcp-server/src/main.rs:1-25"
+          ],
+          "ms": 27
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "src/rbx_studio_server.rs:1-44",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:256-275",
+            "studio-rust-mcp-server/src/rbx_studio_server.rs:1-44",
+            "studio-rust-mcp-server/README.md:14-34",
+            "README.md:14-34"
+          ],
+          "ms": 28
+        }
+      },
+      "closed": {
+        "answer": "The LONG_POLL_DURATION for the Studio plugin in the Rust MCP server is 30 seconds.",
+        "correct": false,
+        "s": 1.2
+      },
+      "rag": {
+        "answer": "`src/rbx_studio_server.rs:23`",
+        "correct": false,
+        "citations": [
+          "src/rbx_studio_server.rs:23"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "src/rbx_studio_server.rs:1-44",
+          "studio-rust-mcp-server/README.md:14-34",
+          "README.md:14-34",
+          "studio-rust-mcp-server/src/rbx_studio_server.rs:256-275"
+        ],
+        "s": 0.7,
+        "prompt_tokens": 1750
+      }
+    },
+    {
+      "corpus": "bash-git",
+      "id": "sh-date-formats",
+      "question": "Which values does git's Bash completion offer for --date (__git_log_date_formats)? Give the list.",
+      "gold": "git-completion.bash",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:2215-2238",
+            "git-completion.bash:2239-2278",
+            "git-completion.bash:2885-2924",
+            "git-prompt.sh:45-71",
+            "git-prompt.sh:112-137"
+          ],
+          "ms": 5
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:2215-2238",
+            "git-completion.bash:2239-2278",
+            "git-completion.bash:47-86"
+          ],
+          "ms": 30
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:2215-2238",
+            "git-completion.bash:2239-2278",
+            "git-completion.bash:2885-2924",
+            "git-prompt.sh:45-71",
+            "git-prompt.sh:112-137"
+          ],
+          "ms": 23
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:2215-2238",
+            "git-completion.bash:2239-2278",
+            "git-completion.bash:2885-2924",
+            "git-prompt.sh:45-71",
+            "git-prompt.sh:112-137"
+          ],
+          "ms": 28
+        }
+      },
+      "closed": {
+        "answer": "Here is the list of date formats offered by Git's Bash completion for the `--date` option:\n\n- relative\n- iso8601\n- rfc2822\n- short\n- local\n- raw\n- unixtimestamp\n\nThese options allow you to specify how dates should be formatted in log output.",
+        "correct": false,
+        "s": 3.5
+      },
+      "rag": {
+        "answer": "The values that git's Bash completion offers for `--date` are:\n\n- relative\n- iso8601\n- iso8601-strict\n- rfc2822\n- short\n- local\n- default\n- human\n- raw\n- unix\n- auto\n\nThese can be found in the following excerpt from `git-completion.bash`:\n\n```bash\n__git_log_date_formats=\"relative iso8601 iso8601-strict rfc2822 short local default human raw unix auto: format:\"\n```\n\nThis is line 2234 of `git-completion.bash`.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": true,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "git-completion.bash:2215-2238",
+          "git-completion.bash:2239-2278",
+          "git-completion.bash:2885-2924",
+          "git-prompt.sh:45-71",
+          "git-prompt.sh:112-137"
+        ],
+        "s": 7.5,
+        "prompt_tokens": 2354
+      }
+    },
+    {
+      "corpus": "bash-git",
+      "id": "sh-show-all",
+      "question": "Which environment variable makes git's Bash completion suggest all options, including the ones typically hidden (such as --allow-empty for git commit)?",
+      "gold": "git-completion.bash",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:47-86",
+            "git-completion.bash:2181-2220",
+            "git-completion.bash:716-727",
+            "git-prompt.sh:438-469",
+            "git-prompt.sh:190-229"
+          ],
+          "ms": 4
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:47-86",
+            "git-completion.bash:81-92",
+            "git-completion.bash:1-31"
+          ],
+          "ms": 26
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:47-86",
+            "git-completion.bash:716-727",
+            "git-completion.bash:26-52",
+            "git-prompt.sh:438-469",
+            "git-prompt.sh:190-229"
+          ],
+          "ms": 27
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-completion.bash:47-86",
+            "git-completion.bash:716-727",
+            "git-completion.bash:26-52",
+            "git-prompt.sh:438-469",
+            "git-prompt.sh:190-229"
+          ],
+          "ms": 26
+        }
+      },
+      "closed": {
+        "answer": "The environment variable that makes Git's Bash completion suggest all options, including those typically hidden, is `GIT_COMPLETION_SHOW_ALL_OPTIONS`. Setting this to a non-empty value will enable the display of all available options in the completion suggestions.",
+        "correct": false,
+        "s": 2.6
+      },
+      "rag": {
+        "answer": "GIT_COMPLETION_SHOW_ALL is the environment variable that makes git's Bash completion suggest all options, including those typically hidden. This can be found in `git-completion.bash:76`.",
+        "correct": true,
+        "citations": [
+          "git-completion.bash:76"
+        ],
+        "invalid_citations": [],
+        "cites_gold": true,
+        "sources": [
+          "git-completion.bash:47-86",
+          "git-completion.bash:716-727",
+          "git-completion.bash:26-52",
+          "git-prompt.sh:438-469"
+        ],
+        "s": 2.3,
+        "prompt_tokens": 2103
+      }
+    },
+    {
+      "corpus": "bash-git",
+      "id": "sh-ps1-format",
+      "question": "In git-prompt.sh, what is the default printf format __git_ps1 uses to show the branch?",
+      "gold": "git-prompt.sh",
+      "valid": true,
+      "retrieval": {
+        "lexical": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-prompt.sh:23-50",
+            "git-prompt.sh:634-672",
+            "git-prompt.sh:366-403",
+            "git-completion.bash:3242-3299",
+            "git-completion.bash:791-830"
+          ],
+          "ms": 7
+        },
+        "vector": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-prompt.sh:404-443",
+            "git-prompt.sh:23-50",
+            "git-prompt.sh:438-469",
+            "git-completion.bash:751-764",
+            "git-completion.bash:776-790"
+          ],
+          "ms": 37
+        },
+        "hybrid": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-prompt.sh:23-50",
+            "git-prompt.sh:634-672",
+            "git-prompt.sh:132-155",
+            "git-completion.bash:3242-3299",
+            "git-completion.bash:791-830"
+          ],
+          "ms": 27
+        },
+        "hybrid+rerank": {
+          "hit@5": true,
+          "rank": 1,
+          "top": [
+            "git-prompt.sh:634-672",
+            "git-prompt.sh:438-469",
+            "git-prompt.sh:566-605",
+            "git-completion.bash:1-31",
+            "git-completion.bash:134-151"
+          ],
+          "ms": 28
+        }
+      },
+      "closed": {
+        "answer": "The default printf format used by `__git_ps1` in `git-prompt.sh` to show the branch name is `%s`.",
+        "correct": false,
+        "s": 1.6
+      },
+      "rag": {
+        "answer": "The default printf format used by `__git_ps1` in `git-prompt.sh` is not explicitly defined in the provided excerpts. The function constructs a string that includes various components like branch name, status, etc., and then uses `printf` to output this string according to the format specified by the user or defaults if none are provided.\n\nHowever, you can infer that the default format likely includes placeholders for these components, such as `%s` for the branch name. The exact default format is not shown in the excerpts provided.\n\n⚠ Answer without a `path:line` citation: check it against the sources.",
+        "correct": false,
+        "citations": [],
+        "invalid_citations": [],
+        "cites_gold": false,
+        "sources": [
+          "git-prompt.sh:23-50",
+          "git-prompt.sh:634-672",
+          "git-prompt.sh:132-155",
+          "git-completion.bash:3242-3299"
+        ],
+        "s": 6.0,
+        "prompt_tokens": 2411
+      }
+    }
+  ]
+}
