@@ -1,0 +1,27 @@
+# LoRA self-distillation v1 — conservative settings: the adapter must improve coding without drifting
+# away from the base model (abliterated behavior included). Iterations are set on the command line from
+# the dataset size (≈ 2 epochs).
+model: data/training/base-mlx
+data: data/training/sft-v2
+adapter_path: training/adapters/selfdistill-v2
+train: true
+fine_tune_type: lora
+optimizer: adamw
+mask_prompt: true          # loss on the answer only, never on the prompt
+num_layers: -1             # all 28 layers
+batch_size: 2
+grad_accumulation_steps: 4 # effective batch 8
+learning_rate: 1.0e-5
+max_seq_length: 1536
+grad_checkpoint: true      # 16 GB of RAM
+steps_per_report: 10
+steps_per_eval: 100
+val_batches: -1
+save_every: 100
+seed: 0
+lora_parameters:
+  keys: ["self_attn.q_proj", "self_attn.k_proj", "self_attn.v_proj", "self_attn.o_proj",
+         "mlp.gate_proj", "mlp.up_proj", "mlp.down_proj"]
+  rank: 16
+  scale: 2.0               # alpha = 32 in llama.cpp terms
+  dropout: 0.05

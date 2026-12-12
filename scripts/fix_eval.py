@@ -128,11 +128,11 @@ def main() -> int:
     out = ROOT / "reports" / "fix"
     out.mkdir(parents=True, exist_ok=True)
     stem = out / f"{started:%Y%m%d-%H%M%S}-fix-eval"
-    data = {"meta": {"started_at": started.isoformat(), "model": info.key, "context": info.loaded_context_length,
+    data = {"meta": {"started_at": started.isoformat(), "model": info.label, "context": info.loaded_context_length,
                      "max_cycles": a.max_cycles, "repo_unchanged": repo_ok}, "rows": rows}
     stem.with_suffix(".json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     md = [f"# Step 6 — bug fixing by the agent — {started:%Y-%m-%d %H:%M}", "",
-          f"Model `{info.key}`, context {info.loaded_context_length}, temperature 0, ≤ {a.max_cycles} cycles, ≤ 10 iterations per cycle.",
+          f"Model `{info.label}`, context {info.loaded_context_length}, temperature 0, ≤ {a.max_cycles} cycles, ≤ 10 iterations per cycle.",
           "Writes approved by script (diffs below); \"needs approval\" commands denied by script.",
           f"Rest of the repository unchanged: {'yes' if repo_ok else '**NO**'}.", "",
           f"## Result: {sum(r['success'] for r in rows)}/{len(rows)} projects fixed", "",

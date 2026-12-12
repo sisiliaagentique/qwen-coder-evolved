@@ -60,12 +60,13 @@ def cmd_check(args: argparse.Namespace) -> int:
     ep = c.detect_endpoints()
     print(f"Server         : {c.settings.base_url} (local={c.settings.is_local()})")
     print(f"OpenAI-compat. : {'yes' if ep.openai else 'no'}")
+    print(f"Backend        : {c.settings.backend}")
     print(f"LM Studio REST : {ep.lmstudio_rest or 'no'}")
     print(f"Anthropic      : {'yes' if ep.anthropic else 'no'}")
     print(f"Models         : {', '.join(ep.models) or '-'}")
     info = c.verify_model()
     lock = "verified" if c.enforce_lock else "NOT verified (--allow-other-model)"
-    print(f"Model          : {info.key} [{info.publisher}, {info.quantization}] abliterated lock {lock}")
+    print(f"Model          : {info.label} [{info.publisher}, {info.quantization}] abliterated lock {lock}")
     print(f"Context        : {info.loaded_context_length} loaded / {info.max_context_length} max"
           f"; loaded={'yes' if info.loaded else 'no (JIT)'}")
     r = c.chat([{"role": "user", "content": "Reply with only: OK"}], temperature=0, max_tokens=8, seed=1)

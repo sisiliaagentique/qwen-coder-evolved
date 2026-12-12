@@ -123,7 +123,7 @@ def main() -> int:
     ws = Workspace(wsdir, limits=Limits(max_iterations=12))
     audit = AuditLog(s.log_dir / "agent-audit.jsonl")
     repo_before = repo_state()
-    report: dict[str, Any] = {"meta": {"started_at": started.isoformat(), "model": info.key, "context": info.loaded_context_length,
+    report: dict[str, Any] = {"meta": {"started_at": started.isoformat(), "model": info.label, "context": info.loaded_context_length,
                                        "workspace": str(wsdir.relative_to(ROOT))}, "phases": {}}
 
     def run_phase(name: str, task: str, approver: Any) -> tuple[CheckpointStore, list[dict[str, Any]]]:
@@ -194,7 +194,7 @@ def main() -> int:
     stem = out / f"{started:%Y%m%d-%H%M%S}-edit-eval"
     stem.with_suffix(".json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     md = [f"# Step 5 — real scenario (mini-site, rejection, rollback) — {started:%Y-%m-%d %H:%M}", "",
-          f"Model `{info.key}`, context {info.loaded_context_length}, temperature 0, seed 1. Workspace `{report['meta']['workspace']}`.",
+          f"Model `{info.label}`, context {info.loaded_context_length}, temperature 0, seed 1. Workspace `{report['meta']['workspace']}`.",
           "Approvals scripted for the measurement; every diff shown is reproduced below.", ""]
     for name in ("A", "B", "C"):
         ph = report["phases"][name]

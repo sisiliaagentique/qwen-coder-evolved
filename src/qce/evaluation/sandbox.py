@@ -40,15 +40,17 @@ def sandbox_available() -> bool:
     return platform.system() == "Darwin" and Path("/usr/bin/sandbox-exec").exists()
 
 
-def _profile(workdir: Path) -> str:
+def _profile(workdir: Path, extra_read: tuple[Path, ...] = ()) -> str:
     wd = str(workdir.resolve())
+    # Read-only exceptions under /Users, for toolchains installed there (e.g. ~/.rustup/toolchains); later rules win.
+    allow = "".join(f'(allow file-read* (subpath "{p.resolve()}"))\n' for p in extra_read)
     return f"""(version 1)
 (allow default)
 (deny network*)
 (deny file-write*)
 (allow file-write* (subpath "{wd}") (literal "/dev/null") (literal "/dev/zero"))
 (deny file-read* (subpath "/Users"))
-"""
+{allow}"""
 
 
 def _limits(cpu_s: int, fsize_mb: int) -> None:
@@ -65,8 +67,15 @@ def run_in_sandbox(
     cpu_s: int = 10,
     fsize_mb: int = 5,
     require_isolation: bool = True,
+    extra_read: tuple[Path, ...] = (),
 ) -> SandboxResult:
-    """Writes `files` to a temporary folder, runs `cmd` there, then deletes the folder."""
+    """Writes `files` to a temporary folder, runs `cmd` there, then deletes the folder.
+
+    `extra_read`: folders that stay readable despite the /Users ban (toolchains only, never a project or home).
+    """
+    for p in extra_read:
+        if p.resolve() == Path.home().resolve() or Path.home().resolve() not in p.resolve().parents:
+            raise ValueError(f"extra_read must be a folder inside the home directory, not the home itself: {p}")
     isolated = sandbox_available()
     if require_isolation and not isolated:
         raise RuntimeError("isolation unavailable (sandbox-exec missing): execution refused")
@@ -80,7 +89,7 @@ def run_in_sandbox(
         argv = list(cmd)
         if isolated:
             prof = workdir / ".profile.sb"
-            prof.write_text(_profile(workdir))
+            prof.write_text(_profile(workdir, extra_read))
             argv = ["/usr/bin/sandbox-exec", "-f", str(prof), *argv]
         env = {"PATH": SAFE_PATH, "HOME": str(workdir), "TMPDIR": str(workdir), "LANG": "en_US.UTF-8",
                "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1"}
