@@ -212,8 +212,20 @@ class FixLoopTests(unittest.TestCase):
         bad_fix = [call("edit_file", path="pagination.py", old_text="    start = page * per_page",
                         new_text="    start = page * per_page + 0"), answer("attempt")]
         again = [call("edit_file", path="pagination.py", old_text="per_page + 0", new_text="per_page + 0 * 1"), answer("attempt 2")]
-        rep, _ = self.fix(bad_fix + again, max_cycles=2)
+        rep, c = self.fix(bad_fix + again, max_cycles=2)
         self.assertEqual((rep.success, rep.stopped, len(rep.cycles)), (False, "cycle_limit", 2))
+        # Cycle 1 greedy, cycle 2 sampled (greedy repairs copy the previous attempt, measured).
+        self.assertEqual([(k["temperature"], k["seed"]) for k in c.kwargs if "tools" in k],
+                         [(0.0, 1), (0.0, 1), (0.7, 2), (0.7, 2)])
+
+    def test_greedy_cycle_without_fix_is_followed_by_a_sampled_one(self) -> None:
+        # Cycle 1 (greedy): no fix, even after the "fix required" retry. Cycle 2 (sampled) fixes it.
+        script = [answer("I don't see the bug."), answer("Still no idea."),
+                  call("edit_file", path="pagination.py", old_text="    start = page * per_page",
+                       new_text="    start = (page - 1) * per_page"), answer("Fixed: (page - 1).")]
+        rep, _ = self.fix(script)
+        self.assertEqual((rep.success, rep.stopped, len(rep.cycles)), (True, "tests_passing", 2))
+        self.assertEqual(rep.cycles[0].writes_applied, 0)
 
     def test_candidate_sources_localization(self) -> None:
         from qce.agent.fix_loop import DEFAULT_PROTECTED, candidate_sources

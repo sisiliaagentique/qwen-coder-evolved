@@ -325,7 +325,7 @@ class EditAgentTests(unittest.TestCase):
 
     def test_reread_allowed_after_error(self) -> None:
         script = [call("read_file", path="app.py"), call("edit_file", path="app.py", old_text="absent", new_text="x"),
-                  call("read_file", path="app.py"), call("read_file", path="app.py"), answer("ok")]
+                  call("read_file", path="app.py")] + [call("read_file", path="app.py")] * 3 + [answer("ok")]
         res, _, _ = self.agent(script, lambda p: (True, ""))
         self.assertEqual([e.decision for e in res.events], ["allowed", "error", "allowed", "repeated"])
 

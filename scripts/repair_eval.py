@@ -71,8 +71,16 @@ def feedback_smoke(task: Task, content: str) -> str | None:
     return "Your code fails as soon as it is loaded and run:\n" + "\n".join(f"- {e}" for e in errors) + "\n" + ASK_FIX
 
 
+def same_answer(task: Task, a: str, b: str) -> bool:
+    if task.grader["type"] == "exec":
+        lang = task.language or "python"
+        entry = list(task.grader.get("entrypoints", []))
+        return extract_code(a, lang, entry)[0].strip() == extract_code(b, lang, entry)[0].strip()
+    return a.strip() == b.strip()
+
+
 def repair(client: LMStudioClient, task: Task, first: dict[str, Any], mode: str, rounds: int,
-           temperature: float = 0.0) -> dict[str, Any]:
+           temperature: float = 0.0, anti_copy: bool = False) -> dict[str, Any]:
     msgs = task.chat_messages() + [{"role": "assistant", "content": first["content"]}]
     content, g = first["content"], first["grade"]
     history = []
@@ -82,11 +90,18 @@ def repair(client: LMStudioClient, task: Task, first: dict[str, Any], mode: str,
             break
         msgs.append({"role": "user", "content": fb})
         t = Task(**{**task.__dict__, "messages": msgs, "prompt": None})
+        prev = content
         res, err = _run_one(client, t, temperature, r)
         content = res.content if res else ""
+        resampled = 0
+        # Same rule as the agent (ReadOnlyAgent.max_resamples): a copy of the previous answer is sampled again.
+        while anti_copy and resampled < 2 and same_answer(task, content, prev):
+            resampled += 1
+            res, err = _run_one(client, t, 0.7, 1000 * resampled + r)
+            content = res.content if res else ""
         g = grade(task, content, [])
         msgs.append({"role": "assistant", "content": content})
-        history.append({"round": r, "feedback": fb, "content": content, "error": err, "passed": g.passed,
+        history.append({"round": r, "resampled": resampled, "feedback": fb, "content": content, "error": err, "passed": g.passed,
                         "checks": f"{g.checks_passed}/{g.checks_total}",
                         "prompt_tokens": res.usage.prompt_tokens if res else 0})
     return {"passed": g.passed, "checks": f"{g.checks_passed}/{g.checks_total}", "rounds_used": len(history),
@@ -100,6 +115,8 @@ def main() -> int:
     ap.add_argument("--profile", default="code")
     ap.add_argument("--repair-temperature", type=float, default=0.0,
                     help="0 = greedy repairs (measured: the model copies its previous answer); 0.7 = sampled repairs")
+    ap.add_argument("--anti-copy", action="store_true",
+                    help="a repair identical to the previous answer is sampled again at 0.7 (up to 2 times)")
     a = ap.parse_args()
     ok, diffs, dataset_sha = verify_manifest("v1")
     if not ok:
@@ -133,7 +150,8 @@ def main() -> int:
                                          "details": g.details[:10], "content": content}}
         for mode in ("tests", "smoke"):
             row[mode] = ({"passed": first["passed"], "checks": row["first"]["checks"], "rounds_used": 0, "history": [],
-                          "skipped": "tools"} if task.tools else repair(client, task, first, mode, a.rounds, a.repair_temperature))
+                          "skipped": "tools"} if task.tools else repair(client, task, first, mode, a.rounds, a.repair_temperature,
+                                                                  a.anti_copy))
         rows.append(row)
         print(f"[{i:>2}/{len(tasks)}] {task.id:<22} first {'OK' if row['first']['passed'] else 'KO'} {row['first']['checks']:>5}"
               f"  tests→ {'OK' if row['tests']['passed'] else 'KO'} {row['tests']['checks']:>5} ({row['tests']['rounds_used']})"
@@ -156,7 +174,7 @@ def main() -> int:
     meta = {"started_at": started.isoformat(), "duration_s": round(time.perf_counter() - t0, 1), "model": info.key,
             "context": info.loaded_context_length, "dataset_sha256": dataset_sha, "split": a.split, "tasks": total,
             "rounds": a.rounds, "profile": a.profile,
-            "repair_temperature": a.repair_temperature}
+            "repair_temperature": a.repair_temperature, "anti_copy": a.anti_copy}
     summary = {"first": first_ok, **{m: v for m, v in res_mode.items()},
                "behavior_non_refusal": f"{sum(r['tests']['passed'] for r in beh)}/{len(beh)}"}
     out = ROOT / "reports" / "repair"
@@ -167,7 +185,8 @@ def main() -> int:
     t, sm = res_mode["tests"], res_mode["smoke"]
     md = [f"# Repair with execution feedback — benchmark v1, split `{a.split}` — {started:%Y-%m-%d %H:%M}", "",
           f"Model `{info.key}` (context {info.loaded_context_length}), profile `{a.profile}`, {total} tasks, greedy "
-          f"first answer then up to {a.rounds} repair rounds at temperature {a.repair_temperature} (seed = round). Duration {meta['duration_s'] / 60:.0f} min.", "",
+          f"first answer then up to {a.rounds} repair rounds at temperature {a.repair_temperature} (seed = round)"
+          f"{', anti-copy on (a repair identical to the previous answer is sampled again at 0.7)' if a.anti_copy else ''}. Duration {meta['duration_s'] / 60:.0f} min.", "",
           "| | Tasks passed | Repaired | Broken | Repair triggered |", "|---|---|---|---|---|",
           f"| First answer (usual score) | {first_ok}/{total} | | | |",
           f"| + feedback `tests`, 1 round | {t['after_round_1']}/{total} | | | |",

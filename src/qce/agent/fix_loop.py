@@ -3,7 +3,11 @@
 1. Run the test command (sandbox). If it passes: nothing to do.
 2. For each cycle (≤ max_cycles): give the failure output to a FRESH edit agent (short context),
    which reads, proposes fixes (approved by the human) and may run the tests again; then run the tests.
-3. Stops: tests passing (success), no fix applied during a cycle, cycle limit reached.
+3. Stops: tests passing (success), no fix applied during a sampled cycle, cycle limit reached.
+
+Cycle 1 is greedy; the next cycles are sampled (REPAIR_TEMPERATURE, seed = cycle): measured on 2026-12-12
+(reports/repair), greedy repairs copy the previous attempt word for word, sampled ones do not. For the same reason a
+greedy cycle that applied no fix is followed by a sampled one instead of stopping.
 
 Test files are write-protected (fix the code, not the tests).
 """
@@ -29,6 +33,7 @@ DEFAULT_PROTECTED = [
     "*.spec.*", "*/*.spec.*", "*Test.java", "*/*Test.java", "*_spec.rb", "*/*_spec.rb", "*_test.c", "*/*_test.c",
     "*_test.cpp", "*/*_test.cpp", "*_test.sh", "*/*_test.sh", "*.test.luau", "*/*.test.luau",
 ]
+REPAIR_TEMPERATURE = 0.7
 OUTPUT_EXCERPT = 1200
 SOURCES_BUDGET = 2400
 FIX_TOOLS = {"read_file", "edit_file", "replace_lines", "run_command"}
@@ -156,11 +161,14 @@ def run_fix(
                 f"Source files likely involved (current state):\n{sources}\n\n"
                 "Find the faulty line and fix it with replace_lines or edit_file, then run the tests again.")
         all_tools = {"list_directory", "search_text", "git_inspect", "create_directory", "create_file", "insert_lines"}
+        temperature = 0.0 if n == 1 else REPAIR_TEMPERATURE
         agent = EditAgent(client, ws, write_approver=write_approver, store=store, on_event=on_event, audit=audit,
+                          temperature=temperature, seed=n,
                           executor=executor, command_approver=command_approver, protected=protect,
                           exclude_tools=all_tools - FIX_TOOLS, require_change=True, max_tokens=768,
                           system_prompt=FIX_SYSTEM_PROMPT)
-        say(f"cycle {n}/{max_cycles}: diagnosis and fix by the model")
+        say(f"cycle {n}/{max_cycles}: diagnosis and fix by the model"
+            + ("" if temperature == 0 else f" (sampled, temperature {temperature})"))
         res = agent.run(task)
         after = executor.run(argv)
         report.cycles.append(FixCycle(n, res.answer, res.events, agent.writes_applied, after))
@@ -169,7 +177,7 @@ def run_fix(
         if passed(after):
             report.success, report.stopped = True, "tests_passing"
             return report
-        if agent.writes_applied == 0:
+        if agent.writes_applied == 0 and temperature > 0:
             report.stopped = "no_fix"
             return report
         last = after

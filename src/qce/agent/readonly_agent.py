@@ -78,9 +78,30 @@ class AgentResult:
     stopped: str = "answer"  # answer | iteration_limit | consecutive_errors
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    resamples: int = 0  # turns sampled again because they repeated the previous turn
+
+
+def calls_signature(tool_calls: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """Name + arguments of each call, order-independent: two turns with the same signature are a copy."""
+    sig = []
+    for tc in tool_calls:
+        fn = tc.get("function") or {}
+        raw = fn.get("arguments") or "{}"
+        try:
+            args = json.dumps(json.loads(raw) if isinstance(raw, str) else raw, sort_keys=True)
+        except (json.JSONDecodeError, TypeError):
+            args = str(raw)
+        sig.append((str(fn.get("name")), args))
+    return sorted(sig)
 
 
 class ReadOnlyAgent:
+    # Measured (2026-12-12, reports/repair): with greedy decoding the 7B model repeats its previous answer word for
+    # word after being told it fails. When a turn repeats exactly the calls of the previous turn, the same request is
+    # sampled again (temperature below, other seed) before the repetition is accepted. 0 resamples = off.
+    resample_temperature: float = 0.7
+    max_resamples: int = 2
+
     def __init__(
         self,
         client: LMStudioClient,
@@ -284,6 +305,7 @@ class ReadOnlyAgent:
         self._decisions: list[str] = []
         errors_in_a_row = 0
         nudged = False
+        prev_sig: list[tuple[str, str]] | None = None
         self._audit("start", workspace=str(self.ws.root), question_len=len(question), question_sha=fingerprint(question),
                     max_iterations=lim.max_iterations, mode=self._mode())
 
@@ -295,11 +317,21 @@ class ReadOnlyAgent:
             result.prompt_tokens += res.usage.prompt_tokens
             result.completion_tokens += res.usage.completion_tokens
             tool_calls, content = res.tool_calls, res.content
-            if not tool_calls and content:
-                # Calls written as text (<xml>, ```json…) since LM Studio 0.4.30: same validation path as native calls.
-                tool_calls, content = extract_text_tool_calls(content, self.tools)
-                if tool_calls:
-                    self._audit("text_tool_calls", step=it, count=len(tool_calls))
+            tool_calls, content = self._recover_calls(res, it)
+            attempt = 0
+            while tool_calls and calls_signature(tool_calls) == prev_sig and attempt < self.max_resamples:
+                attempt += 1
+                res = self.client.chat(messages, tools=schemas, temperature=self.resample_temperature,
+                                       seed=(self.seed or 0) + 1000 * attempt + it, max_tokens=self.max_tokens)
+                result.prompt_tokens += res.usage.prompt_tokens
+                result.completion_tokens += res.usage.completion_tokens
+                tool_calls, content = self._recover_calls(res, it)
+                changed = calls_signature(tool_calls) != prev_sig
+                result.resamples += 1
+                self._audit("resample", step=it, attempt=attempt, changed=changed)
+                if changed:
+                    break
+            prev_sig = calls_signature(tool_calls) if tool_calls else None
             if not tool_calls:
                 nudge = self._final_check(res.content, result)
                 if nudge and not nudged:
@@ -346,6 +378,15 @@ class ReadOnlyAgent:
             "(The model did not produce a final answer after stopping: "
             f"{result.stopped.replace('_', ' ')}. No conclusion is provided.)")
         return self._finish(result)
+
+    def _recover_calls(self, res: Any, step: int) -> tuple[list[dict[str, Any]], str]:
+        tool_calls, content = res.tool_calls, res.content
+        if not tool_calls and content:
+            # Calls written as text (<xml>, ```json…) since LM Studio 0.4.30: same validation path as native calls.
+            tool_calls, content = extract_text_tool_calls(content, self.tools)
+            if tool_calls:
+                self._audit("text_tool_calls", step=step, count=len(tool_calls))
+        return tool_calls, content
 
     # ------------------------------------------------------------------ one tool call
 

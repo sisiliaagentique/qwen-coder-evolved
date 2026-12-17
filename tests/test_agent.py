@@ -239,8 +239,34 @@ class AgentLoopTests(unittest.TestCase):
         self.assertIn("unknown tool", flat)
 
     def test_repeated_call_blocked(self) -> None:
-        res, _ = self.run_agent([call("list_directory", path="."), call("list_directory", path="."), answer("ok")])
+        # The model insists: the turn is sampled again twice, still identical, then blocked as before.
+        same = [call("list_directory", path=".") for _ in range(4)]
+        res, c = self.run_agent(same + [answer("ok")])
         self.assertEqual([e.decision for e in res.events], ["allowed", "repeated"])
+        self.assertEqual(res.resamples, 2)
+        self.assertEqual([k["temperature"] for k in c.kwargs[:4]], [0.0, 0.0, 0.7, 0.7])
+        self.assertEqual(len({k["seed"] for k in c.kwargs[1:4]}), 3)  # each resample uses another seed
+
+    def test_copied_turn_is_sampled_again(self) -> None:
+        script = [call("list_directory", path="."), call("list_directory", path="."),
+                  call("read_file", path="src/app.py"), answer("ok")]
+        res, c = self.run_agent(script)
+        self.assertEqual([(e.tool, e.decision) for e in res.events],
+                         [("list_directory", "allowed"), ("read_file", "allowed")])
+        self.assertEqual(res.resamples, 1)
+        # The copy is never shown to the model: the resample sees the same conversation as the copied turn.
+        self.assertEqual(c.calls[1], c.calls[2])
+
+    def test_resampling_can_be_turned_off(self) -> None:
+        from qce.agent import ReadOnlyAgent
+
+        before = ReadOnlyAgent.max_resamples
+        ReadOnlyAgent.max_resamples = 0
+        try:
+            res, _ = self.run_agent([call("list_directory", path="."), call("list_directory", path="."), answer("ok")])
+        finally:
+            ReadOnlyAgent.max_resamples = before
+        self.assertEqual(([e.decision for e in res.events], res.resamples), (["allowed", "repeated"], 0))
 
     def test_iteration_limit_forces_final_answer_without_tools(self) -> None:
         script = [call("read_file", path="src/app.py", start_line=i) for i in range(1, 5)] + [answer("summary")]

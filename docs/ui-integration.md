@@ -27,6 +27,8 @@ safeguard**: safeguards are enforced in code, and the interface only presents th
 | Bug fixing | `run_fix(client, ws, "test command", write_approver, command_approver, max_cycles=3)` → `FixReport` (cycles, diffs, final output) |
 | History / undo | `CheckpointStore(ws.root).changes()`, `.sessions()`, `.undo_session(id)`, `.undo_last()` → `UndoReport` (reverted, **conflicts**) |
 | Real-time events | callback `on_event(ToolEvent)`: `step, tool, args (content masked), decision, reason, duration_s` |
+| Resampled turns | `AgentResult.resamples` (turns sampled again because they copied the previous one) and `resample` events in the audit log (`step, attempt, changed`); worth showing as "the model repeated itself, asked again" |
+| MCP | `McpRegistry(load_servers(), GrantStore(), audit)`: `.discover(server)`, `.tools` (state off / ask / auto / changed), `.grants.allow(…)` / `.revoke(server, tool)`, pass `mcp=` and `mcp_approver=f(McpTool, args)->bool` to the agents; `registry.tainted` = an earlier result looked like an instruction |
 | Metrics | `reports/benchmarks/*/results.json`, `reports/agent|edit|fix/*.json`, `reports/step3-comparison.md` |
 | Model | `client.verify_model()` (abliterated lock), `client.model_info()` |
 

@@ -46,7 +46,7 @@ The engine includes local chat, file tools, controlled commands, per-project per
 
 ## Progress in charts
 Every figure below comes from a report in [`reports/`](reports/) and from [`PROGRESS.md`](PROGRESS.md); nothing is
-estimated. The model weights never changed (GGUF SHA-256 checked at the end of every step).
+estimated. The full story, with more charts: **[evolution report](docs/evolution.md)**. The model weights never changed (GGUF SHA-256 checked at the end of every step).
 
 - **Step 3**, profiles without touching the weights: same score (38/53), mean latency **24.5 s → 8.6 s**, truncated answers 4 → 0.
 - **Step 8**, 37 questions about 7 real repositories: correct answers **14 % closed book → 70 % with local RAG**.
@@ -196,6 +196,8 @@ bin/qce agent --edit --commands --workspace ~/my-project "Add a test and make it
 Commands run **without a shell** in a sandbox (no network, writes limited to the workspace, sensitive
 files unreadable); installs, network access, deletions and destructive Git need your approval;
 `sudo`, system installs and publishing are denied. Tests are protected in fix mode.
+When the model repeats exactly what it just did, the same request is sampled again (temperature 0.7) instead of
+accepting the copy; `qce fix` samples every cycle after the first.
 
 ### Persistent memory (step 7)
 ```bash

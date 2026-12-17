@@ -100,6 +100,15 @@ run_command(command) ─► shlex (no shell) ─► classify: auto | ask (approv
 qce fix: tests ─► [cycle ≤ 3: source localization + lightweight agent (4 tools) ─► approved diffs ─► tests] ─► stop
 ```
 Modules: `tools/executor.py`, `permissions/commands.py`, `agent/fix_loop.py`; demos in `examples/bugfix/`.
+
+**Anti-copy (2026-12-17).** Measured on 2026-12-12 (`reports/repair/`): with greedy decoding the 7B model answers a
+failure report by repeating its previous attempt word for word. Two rules, both off the weights:
+- agent loop (`ReadOnlyAgent`, so every mode): a turn whose calls are exactly those of the previous turn is sampled
+  again (temperature 0.7, another seed, at most 2 times) before the repetition is accepted; the copy is never shown
+  to the model. `ReadOnlyAgent.max_resamples = 0` turns it off. Each resample is audited (`resample` event).
+- `qce fix`: cycle 1 is greedy, the next cycles are sampled (0.7, seed = cycle); a greedy cycle that applied no fix
+  is followed by a sampled one instead of stopping.
+Every write and command still goes through the same validation, approval and sandbox.
 Note for the graphical interface: [`ui-integration.md`](ui-integration.md).
 
 ## 3.6 Persistent memory (step 7)

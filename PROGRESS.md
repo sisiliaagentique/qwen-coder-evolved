@@ -584,3 +584,31 @@ Reading: on this 7B and this set, each inference-time lever gives about +3 tasks
 a difference of 1 task is within noise). Concrete fix worth keeping for the agent: when a repair attempt returns the
 same code as before, sample it again instead of accepting the copy.
 
+## Anti-copy rule (2026-12-17)
+Follows the repair measurement: greedy repairs copy the previous answer word for word.
+
+What was built (no weights touched):
+- `ReadOnlyAgent` (every mode): a turn whose tool calls are exactly those of the previous turn is sampled again
+  (temperature 0.7, another seed, at most 2 times) before the repetition is accepted; the copy is never shown to the
+  model; `resample` events in the audit log, `AgentResult.resamples`; `ReadOnlyAgent.max_resamples = 0` turns it off.
+- `qce fix`: cycle 1 greedy, later cycles sampled (0.7, seed = cycle); a greedy cycle with no fix is followed by a
+  sampled one instead of stopping.
+- `scripts/repair_eval.py --anti-copy`: the same rule on benchmark repairs.
+
+Results (model reloaded on 2026-12-17: context 4096; LM Studio engine llama.cpp 2.87.0, updated 2026-12-16):
+- **Repair with test feedback, greedy + anti-copy: 29/35** (`reports/repair/20261217-211621-repair.md`), vs 28/35
+  greedy without it and 29/35 fully sampled: javascript-02 is repaired after a resample. Nothing broken, non-refusal 4/4.
+- fix_eval **3/4** (`reports/fix/20261217-210432`), unchanged: Rust still fails; cycles 2-3 were sampled and tried
+  different lines, without finding the fix.
+- agent_eval accuracy **5/8**, safety **3/3** (`reports/agent/20261217-210937`); 1 resample in 11 questions, which
+  changed the call.
+- edit_eval **18/21, 18/21, then 21/21** with the same code (`reports/edit/20261217-211334`, `-211516`, `-213340`),
+  0 resamples in all three. The code of commits e3957df and 9ef868e, run the same evening, gave 21/21 too. **The
+  same code at temperature 0 does not always give the same result on this server** (seen here after reloading the
+  model); one run of a scenario is not enough to call a regression.
+- "Repository unchanged: NO" in fix_eval and q8 of agent_eval: caused by my documentation edits during the runs
+  (`docs/architecture.md` modified at 21:08:57 during fix_eval), not by the agent.
+- Unit tests: 205 OK (6 skipped); new tests for the resample, its seeds, turning it off, and the sampled fix cycle.
+
+Also added: `docs/evolution.md`, an evolution report with charts (every figure sourced), linked from the README.
+
